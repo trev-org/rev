@@ -21,6 +21,22 @@ func XCTAssertEqual<T: Equatable>(_ a: @autoclosure () throws -> T, _ b: @autocl
     if x != y { Issue.record("XCTAssertEqual failed: (\(x)) != (\(y)) \(message())", sourceLocation: sourceLocation) }
 }
 
+func XCTAssertNil<T>(_ v: @autoclosure () throws -> T?, _ message: @autoclosure () -> String = "",
+                     sourceLocation: SourceLocation = #_sourceLocation) rethrows {
+    let value = try v()
+    if value != nil {
+        Issue.record("XCTAssertNil failed: \(String(describing: value)) \(message())", sourceLocation: sourceLocation)
+    }
+}
+
+func XCTAssertNotNil<T>(_ v: @autoclosure () throws -> T?, _ message: @autoclosure () -> String = "",
+                        sourceLocation: SourceLocation = #_sourceLocation) rethrows {
+    let value = try v()
+    if value == nil {
+        Issue.record("XCTAssertNotNil failed \(message())", sourceLocation: sourceLocation)
+    }
+}
+
 func XCTAssertEqual<T: FloatingPoint>(_ a: @autoclosure () throws -> T, _ b: @autoclosure () throws -> T,
                                       accuracy: T, _ message: @autoclosure () -> String = "",
                                       sourceLocation: SourceLocation = #_sourceLocation) rethrows {
