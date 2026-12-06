@@ -12,6 +12,10 @@ Raycast-style snippets provide reusable multi-line text with optional expansion 
 keyword such as `;sig` to expand it in place, or type `:sn` and choose **Snippets** to search,
 preview and insert one at the original cursor.
 
+There is also an **iPhone keyboard extension** (iOS 17+) with the same emoji shortcodes and
+snippets, because iOS does not allow system-wide text interception. Clipboard history is macOS
+only.
+
 Press **⌥Space** anywhere to open **Tools**, a searchable launcher for Clipboard History, Snippets
 and Emoji Picker. Backspace on an empty search returns to the Tools list.
 
@@ -29,17 +33,19 @@ with Xcode or Command Line Tools only, and the core logic is unit-tested in CI. 
 ## Layout
 ```
 project.yml                  XcodeGen spec (the .xcodeproj is generated, not committed)
-Config/Signing.xcconfig      signing defaults; put your team in Config/Signing.local.xcconfig
+Config/Signing.xcconfig      macOS signing defaults; put your team in Config/Signing.local.xcconfig
 App/Sources/                 the macOS app (AppKit / SwiftUI / ApplicationServices / CoreGraphics)
 App/Resources/               Info.plist (LSUIElement), entitlements (no sandbox)
-RevCore/                     portable Swift package: emoji, clipboard, snippet and Tools models/search/persistence + tests
+iOS/App/                     iPhone container app (setup + snippet editor)
+iOS/Keyboard/                custom keyboard extension (QWERTY + suggestion bar)
+RevCore/                     portable Swift package (macOS + iOS): emoji, clipboard, snippet and Tools models/search/persistence + tests
 scripts/make-dmg.sh          builds dist/Rev-<version>.dmg
 packaging/                   DMG background art, icon generator, previews
 scripts/gen-emoji.mjs        regenerates RevCore/.../Resources/emoji.json from emojibase-data
-.github/workflows/ci.yml     macOS CI: generate, build, test
+.github/workflows/ci.yml     macOS CI: generate, build macOS + iOS Simulator, test
 ```
 
-## Installing
+## Installing (macOS)
 1. Open `Rev-<version>.dmg` (from a GitHub Actions artifact/release, or built with
    `scripts/make-dmg.sh`).
 2. Drag **Rev** onto the **Applications** folder in the window that appears.
@@ -48,6 +54,34 @@ scripts/gen-emoji.mjs        regenerates RevCore/.../Resources/emoji.json from e
    Settings → Privacy & Security (or `xattr -dr com.apple.quarantine /Applications/Rev.app`).
 4. The setup window walks you through skin tone, launch at login and the Accessibility
    permission. Then type `:thu` anywhere.
+
+## Installing on iPhone (free Apple ID)
+iOS has no Accessibility event tap, so Rev on iPhone is a **custom keyboard**. A free Apple ID
+personal team is enough for your own device (no paid Developer Program). There is no clipboard
+history and no iCloud/network sync. Full Access is **not** required.
+
+1. On a Mac: `brew install xcodegen && xcodegen generate && open Rev.xcodeproj`.
+2. Plug in the iPhone (or use wireless debugging). On the phone enable
+   **Settings → Privacy & Security → Developer Mode** if prompted, then reboot and confirm.
+3. In Xcode → Settings → Accounts, add your Apple ID. Select the **ReviOS** scheme and your
+   iPhone as the run destination.
+4. For targets **ReviOS** and **RevKeyboard**, open Signing & Capabilities:
+   - Team: your personal team
+   - Leave bundle IDs as `com.trevorgerald.rev.ios` and `com.trevorgerald.rev.ios.keyboard`
+   - Confirm **App Groups** includes `group.com.trevorgerald.rev` on both (free personal teams
+     support App Groups; if Xcode cannot provision the group, the keyboard still works with its
+     own local snippets/frecency — the app UI explains this)
+5. Run (⌘R). On the phone, if asked, **Trust** the developer profile under
+   Settings → General → VPN & Device Management.
+6. Enable the keyboard: **Settings → General → Keyboard → Keyboards → Add New Keyboard… → Rev**.
+   In any text field, hold the globe key and choose **Rev**.
+
+Free provisioning profiles expire after **7 days**. When the app or keyboard stops launching,
+plug the phone in, select your team again if needed, and Run once more from Xcode.
+
+Built-in snippet seeds (same on macOS and iOS when the store is empty) include `;cal` (today’s
+date), `;time`, and `;now`. Type `:thu` on the Rev keyboard for ranked emoji suggestions
+(Unicode names + frecency).
 
 ## Upgrading from macmoji
 On its first launch, rev copies existing data from
@@ -74,10 +108,15 @@ xcodegen generate
 open Rev.xcodeproj
 ```
 In Xcode pick the **Rev** scheme and **My Mac**, then Run (⌘R). A lightning bolt appears in the
-menu bar. Or from the command line:
+menu bar. For the iPhone keyboard, pick the **ReviOS** scheme and an iPhone (see
+[Installing on iPhone](#installing-on-iphone-free-apple-id)). Or from the command line:
 ```sh
 xcodebuild -project Rev.xcodeproj -scheme Rev -configuration Debug -derivedDataPath build build
 open build/Build/Products/Debug/Rev.app
+# iOS Simulator (unsigned CI-style build):
+xcodebuild -project Rev.xcodeproj -scheme ReviOS -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios \
+  CODE_SIGNING_ALLOWED=NO build
 ```
 Unit tests: `cd RevCore && swift test`.
 
