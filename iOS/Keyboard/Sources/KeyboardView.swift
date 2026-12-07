@@ -70,7 +70,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     func attachHeightConstraint(to host: UIView) -> NSLayoutConstraint {
         let constraint = host.heightAnchor.constraint(
-            equalToConstant: KeyboardTheme.keyboardHeight(for: bounds.size.isEmpty
+            equalToConstant: KeyboardTheme.keyboardHeight(for: bounds.isEmpty
                 ? CGSize(width: 390, height: 844)
                 : bounds.size)
         )
@@ -310,7 +310,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             button.setShiftState(shiftState)
         }
         guard mode == .letters else { return }
-        for case let rowView as UIView in keyRowsStack.arrangedSubviews {
+        for rowView in keyRowsStack.arrangedSubviews {
             for case let button as KeyButton in rowView.subviews {
                 if case .character(let value) = button.key, value.count == 1,
                    let scalar = value.unicodeScalars.first,
@@ -547,7 +547,6 @@ final class KeyButton: UIButton {
         translatesAutoresizingMaskIntoConstraints = false
         layer.cornerRadius = KeyboardTheme.keyCornerRadius
         clipsToBounds = true
-        adjustsImageWhenHighlighted = false
         titleLabel?.font = Self.font(for: key)
         titleLabel?.adjustsFontSizeToFitWidth = true
         titleLabel?.baselineAdjustment = .alignCenters
