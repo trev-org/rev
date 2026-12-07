@@ -9,10 +9,10 @@ import Testing
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let storage = UserDefaultsDataStorage(defaults: defaults, key: "payload")
-        XCTAssertNil(try storage.load())
+        try XCTAssertNil(storage.load())
         let payload = Data("hello".utf8)
         try storage.save(payload)
-        XCTAssertEqual(try storage.load(), payload)
+        try XCTAssertEqual(storage.load(), payload)
     }
 
     @Test func snippetStorageFallsBackToUserDefaultsWithoutAppGroup() throws {
