@@ -4,17 +4,17 @@ import RevCore
 final class KeyboardViewController: UIInputViewController {
     private var keyboardView: KeyboardView!
     private var engine: KeyboardSuggestionEngine!
+    private var emojiPanel: EmojiPanelView?
     private var insertedSpacePendingPeriod = false
     private let impactFeedback = UIImpactFeedbackGenerator(style: .light)
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = KeyboardTheme.keyboardBackground
+        view.backgroundColor = KeyboardTheme.rootBackground
         engine = KeyboardSuggestionEngine()
         let keyboard = KeyboardView(frame: .zero)
         keyboard.translatesAutoresizingMaskIntoConstraints = false
         keyboard.delegate = self
-        // Key click audio is gated by UIInputViewAudioFeedback on the keyboard view.
         view.addSubview(keyboard)
         _ = keyboard.attachHeightConstraint(to: view)
         NSLayoutConstraint.activate([
@@ -24,7 +24,7 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         keyboardView = keyboard
-        keyboardView.setNeedsInputModeSwitchKey(needsInputModeSwitchKey)
+        applyDocumentTraits()
         syncAutocapitalization()
         refreshSuggestions()
         impactFeedback.prepare()
@@ -32,6 +32,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        applyDocumentTraits()
         syncAutocapitalization()
         refreshSuggestions()
     }
@@ -39,7 +40,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         engine.reload()
-        keyboardView.setNeedsInputModeSwitchKey(needsInputModeSwitchKey)
+        applyDocumentTraits()
         syncAutocapitalization()
         refreshSuggestions()
     }
@@ -52,6 +53,45 @@ final class KeyboardViewController: UIInputViewController {
         coordinator.animate { _ in
             self.view.setNeedsLayout()
             self.view.layoutIfNeeded()
+        }
+    }
+
+    private func applyDocumentTraits() {
+        keyboardView.setNeedsInputModeSwitchKey(needsInputModeSwitchKey)
+        keyboardView.setShowsPeriodKey(shouldShowPeriodKey)
+        keyboardView.setReturnAppearance(returnAppearance)
+    }
+
+    private var shouldShowPeriodKey: Bool {
+        switch textDocumentProxy.keyboardType {
+        case .URL, .webSearch, .emailAddress:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private var returnAppearance: ReturnKeyAppearance {
+        switch textDocumentProxy.returnKeyType {
+        case .go, .google, .yahoo, .route, .emergencyCall:
+            return .blueArrow
+        case .search:
+            return .blueTitle("search")
+        case .send:
+            return .blueTitle("send")
+        case .done:
+            return .blueTitle("done")
+        case .join:
+            return .blueTitle("join")
+        case .next:
+            return .blueTitle("next")
+        case .continue:
+            return .blueTitle("continue")
+        default:
+            if shouldShowPeriodKey {
+                return .blueArrow
+            }
+            return .greyTitle("return")
         }
     }
 
@@ -95,8 +135,6 @@ final class KeyboardViewController: UIInputViewController {
     private func syncAutocapitalization() {
         guard keyboardView.currentMode == .letters else { return }
         guard keyboardView.currentShiftState != .locked else { return }
-        // Only auto-enable shift at a sentence/word boundary. Never force-off `.once` here —
-        // that would cancel a mid-word shift tap before the capital letter is typed.
         if shouldAutocapitalize(), keyboardView.currentShiftState == .off {
             keyboardView.setShiftState(.once)
         }
@@ -138,11 +176,57 @@ final class KeyboardViewController: UIInputViewController {
             impactFeedback.impactOccurred(intensity: 0.55)
         }
     }
+
+    private func showEmojiPanel() {
+        hideEmojiPanel()
+        let panel = EmojiPanelView(search: engine.emojiSearchForPanel, usage: engine.usageForPanel)
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        panel.onSelect = { [weak self] emoji in
+            self?.textDocumentProxy.insertText(emoji)
+            self?.engine.recordEmojiUse(emoji)
+            self?.hideEmojiPanel()
+            self?.refreshSuggestions()
+        }
+        panel.onDismiss = { [weak self] in
+            self?.hideEmojiPanel()
+        }
+        view.addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.leadingAnchor.constraint(
+                equalTo: view.leadingAnchor,
+                constant: KeyboardTheme.panelSideInset
+            ),
+            panel.trailingAnchor.constraint(
+                equalTo: view.trailingAnchor,
+                constant: -KeyboardTheme.panelSideInset
+            ),
+            panel.topAnchor.constraint(
+                equalTo: view.topAnchor,
+                constant: KeyboardTheme.panelTopInset
+            ),
+            panel.bottomAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.bottomAnchor,
+                constant: -KeyboardTheme.panelBottomInset
+            ),
+        ])
+        emojiPanel = panel
+        keyboardView.isHidden = true
+    }
+
+    private func hideEmojiPanel() {
+        emojiPanel?.removeFromSuperview()
+        emojiPanel = nil
+        keyboardView.isHidden = false
+    }
 }
 
 extension KeyboardViewController: KeyboardViewDelegate {
     func keyboardViewDidTouchDown(_ view: KeyboardView) {
         playClick()
+    }
+
+    func keyboardViewDidRequestEmojiPanel(_ view: KeyboardView) {
+        showEmojiPanel()
     }
 
     func keyboardView(_ view: KeyboardView, didTapKey key: KeyboardKey) {
@@ -151,7 +235,6 @@ extension KeyboardViewController: KeyboardViewDelegate {
             textDocumentProxy.insertText(value)
             insertedSpacePendingPeriod = false
             maybeAutoExpandSnippet()
-            // After a letter, one-shot shift is consumed by KeyboardView; resync for next char.
             DispatchQueue.main.async { [weak self] in
                 self?.syncAutocapitalization()
             }
@@ -159,10 +242,13 @@ extension KeyboardViewController: KeyboardViewDelegate {
         case .space:
             handleSpace()
 
-        case .returnKey:
-            textDocumentProxy.insertText("\n")
+        case .period:
+            textDocumentProxy.insertText(".")
             insertedSpacePendingPeriod = false
             syncAutocapitalization()
+
+        case .returnKey:
+            handleReturn()
 
         case .backspace:
             textDocumentProxy.deleteBackward()
@@ -170,13 +256,15 @@ extension KeyboardViewController: KeyboardViewDelegate {
             syncAutocapitalization()
 
         case .shift:
-            // State already toggled inside KeyboardView.
             break
 
         case .mode(let mode):
             view.setMode(mode)
             insertedSpacePendingPeriod = false
             syncAutocapitalization()
+
+        case .emoji:
+            showEmojiPanel()
 
         case .nextKeyboard:
             advanceToNextInputMode()
@@ -198,12 +286,19 @@ extension KeyboardViewController: KeyboardViewDelegate {
         refreshSuggestions()
     }
 
+    private func handleReturn() {
+        // Prefer the document’s expected insert; newline is correct for most types.
+        // For URL/search “go”, hosts typically treat newline / return as submit.
+        textDocumentProxy.insertText("\n")
+        insertedSpacePendingPeriod = false
+        syncAutocapitalization()
+    }
+
     private func handleSpace() {
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
         if insertedSpacePendingPeriod,
            let previous = before.dropLast().last,
            previous.isLetter || previous.isNumber {
-            // Double-space → period + space (system keyboard behavior).
             textDocumentProxy.deleteBackward()
             textDocumentProxy.insertText(". ")
             insertedSpacePendingPeriod = false

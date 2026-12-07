@@ -13,13 +13,21 @@ enum ShiftState {
     case locked
 }
 
+enum ReturnKeyAppearance: Equatable {
+    case blueArrow
+    case blueTitle(String)
+    case greyTitle(String)
+}
+
 enum KeyboardKey: Equatable {
     case character(String)
     case space
+    case period
     case returnKey
     case backspace
     case shift
     case mode(KeyboardMode)
+    case emoji
     case nextKeyboard
 }
 
@@ -27,27 +35,33 @@ protocol KeyboardViewDelegate: AnyObject {
     func keyboardView(_ view: KeyboardView, didTapKey key: KeyboardKey)
     func keyboardViewDidTouchDown(_ view: KeyboardView)
     func keyboardView(_ view: KeyboardView, didSelect suggestion: KeyboardSuggestion)
+    func keyboardViewDidRequestEmojiPanel(_ view: KeyboardView)
 }
 
 final class KeyboardView: UIView, UIInputViewAudioFeedback {
     weak var delegate: KeyboardViewDelegate?
 
+    private let panel = UIVisualEffectView(
+        effect: KeyboardTheme.makePanelEffect(style: UITraitCollection.current.userInterfaceStyle)
+    )
     private let suggestionBar = SuggestionBarView()
     private let keyRowsStack = UIStackView()
     private var shiftState: ShiftState = .off
     private var mode: KeyboardMode = .letters
-    private var showsNextKeyboard = true
+    private var showsNextKeyboard = false
+    private var showsPeriodKey = false
+    private var returnAppearance: ReturnKeyAppearance = .greyTitle("return")
     private var shiftButtons: [KeyButton] = []
     private var lastShiftTap: TimeInterval = 0
     private var heightConstraint: NSLayoutConstraint?
     private var popupView: KeyPopupView?
 
-    /// Enables `UIDevice.playInputClick()` while this keyboard is visible.
     var enableInputClicksWhenVisible: Bool { true }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = KeyboardTheme.keyboardBackground
+        backgroundColor = KeyboardTheme.rootBackground
+        setupPanel()
         setupSuggestionBar()
         setupKeyRows()
         rebuildKeys()
@@ -58,7 +72,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        backgroundColor = KeyboardTheme.keyboardBackground
+        panel.effect = KeyboardTheme.makePanelEffect(style: traitCollection.userInterfaceStyle)
         rebuildKeys()
         suggestionBar.refreshColors()
     }
@@ -83,6 +97,18 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     func setNeedsInputModeSwitchKey(_ needs: Bool) {
         guard showsNextKeyboard != needs else { return }
         showsNextKeyboard = needs
+        rebuildKeys()
+    }
+
+    func setShowsPeriodKey(_ shows: Bool) {
+        guard showsPeriodKey != shows else { return }
+        showsPeriodKey = shows
+        rebuildKeys()
+    }
+
+    func setReturnAppearance(_ appearance: ReturnKeyAppearance) {
+        guard returnAppearance != appearance else { return }
+        returnAppearance = appearance
         rebuildKeys()
     }
 
@@ -125,17 +151,48 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         rebuildKeys()
     }
 
+    private func setupPanel() {
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        panel.clipsToBounds = true
+        panel.layer.cornerRadius = KeyboardTheme.panelCornerRadius
+        panel.layer.cornerCurve = .continuous
+        // Floating glass: round the top; bottom softens into the system globe/mic strip.
+        panel.layer.maskedCorners = [
+            .layerMinXMinYCorner, .layerMaxXMinYCorner,
+            .layerMinXMaxYCorner, .layerMaxXMaxYCorner,
+        ]
+        addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.leadingAnchor.constraint(
+                equalTo: leadingAnchor,
+                constant: KeyboardTheme.panelSideInset
+            ),
+            panel.trailingAnchor.constraint(
+                equalTo: trailingAnchor,
+                constant: -KeyboardTheme.panelSideInset
+            ),
+            panel.topAnchor.constraint(
+                equalTo: topAnchor,
+                constant: KeyboardTheme.panelTopInset
+            ),
+            panel.bottomAnchor.constraint(
+                equalTo: safeAreaLayoutGuide.bottomAnchor,
+                constant: -KeyboardTheme.panelBottomInset
+            ),
+        ])
+    }
+
     private func setupSuggestionBar() {
         suggestionBar.translatesAutoresizingMaskIntoConstraints = false
         suggestionBar.onSelect = { [weak self] suggestion in
             guard let self else { return }
             self.delegate?.keyboardView(self, didSelect: suggestion)
         }
-        addSubview(suggestionBar)
+        panel.contentView.addSubview(suggestionBar)
         NSLayoutConstraint.activate([
-            suggestionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
-            suggestionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
-            suggestionBar.topAnchor.constraint(equalTo: topAnchor),
+            suggestionBar.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor),
+            suggestionBar.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor),
+            suggestionBar.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 4),
             suggestionBar.heightAnchor.constraint(equalToConstant: KeyboardTheme.suggestionBarHeight),
         ])
     }
@@ -146,62 +203,67 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         keyRowsStack.distribution = .fillEqually
         keyRowsStack.spacing = KeyboardTheme.rowSpacingPortrait
         keyRowsStack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(keyRowsStack)
+        panel.contentView.addSubview(keyRowsStack)
         NSLayoutConstraint.activate([
             keyRowsStack.leadingAnchor.constraint(
-                equalTo: leadingAnchor,
-                constant: KeyboardTheme.sideInset
+                equalTo: panel.contentView.leadingAnchor,
+                constant: KeyboardTheme.keysHorizontalInset
             ),
             keyRowsStack.trailingAnchor.constraint(
-                equalTo: trailingAnchor,
-                constant: -KeyboardTheme.sideInset
+                equalTo: panel.contentView.trailingAnchor,
+                constant: -KeyboardTheme.keysHorizontalInset
             ),
             keyRowsStack.topAnchor.constraint(
                 equalTo: suggestionBar.bottomAnchor,
-                constant: 6
+                constant: 4
             ),
             keyRowsStack.bottomAnchor.constraint(
-                equalTo: safeAreaLayoutGuide.bottomAnchor,
-                constant: -KeyboardTheme.bottomInset
+                equalTo: panel.contentView.bottomAnchor,
+                constant: -8
             ),
         ])
     }
 
     private func updateHeightConstraint() {
-        let target = KeyboardTheme.keyboardHeight(for: bounds.size)
-        heightConstraint?.constant = target
+        heightConstraint?.constant = KeyboardTheme.keyboardHeight(for: bounds.size)
         keyRowsStack.spacing = KeyboardTheme.rowSpacing(for: bounds.size)
     }
 
     private func rebuildKeys() {
         keyRowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         shiftButtons.removeAll()
-        let rows = KeyboardLayout.rows(for: mode, showsNextKeyboard: showsNextKeyboard)
+        let rows = KeyboardLayout.rows(
+            for: mode,
+            showsNextKeyboard: showsNextKeyboard,
+            showsPeriodKey: showsPeriodKey
+        )
         for (rowIndex, row) in rows.enumerated() {
             let rowView = UIView()
             rowView.translatesAutoresizingMaskIntoConstraints = false
             var buttons: [KeyButton] = []
             for key in row {
-                let button = KeyButton(key: key)
+                let button = KeyButton(key: key, returnAppearance: returnAppearance)
                 button.addTarget(self, action: #selector(keyTouchDown(_:)), for: .touchDown)
                 button.addTarget(self, action: #selector(keyTouchUp(_:)), for: .touchUpInside)
-                button.addTarget(self, action: #selector(keyTouchCancel(_:)), for: [.touchUpOutside, .touchCancel, .touchDragExit])
+                button.addTarget(
+                    self,
+                    action: #selector(keyTouchCancel(_:)),
+                    for: [.touchUpOutside, .touchCancel, .touchDragExit]
+                )
                 if case .shift = key { shiftButtons.append(button) }
                 rowView.addSubview(button)
                 buttons.append(button)
             }
-            layout(buttons: buttons, in: rowView, rowIndex: rowIndex, row: row)
+            layout(buttons: buttons, in: rowView, rowIndex: rowIndex)
             keyRowsStack.addArrangedSubview(rowView)
         }
         applyShiftAppearance()
         updateHeightConstraint()
     }
 
-    private func layout(buttons: [KeyButton], in rowView: UIView, rowIndex: Int, row: [KeyboardKey]) {
+    private func layout(buttons: [KeyButton], in rowView: UIView, rowIndex: Int) {
         let spacing = KeyboardTheme.keySpacing
-        // Mid letter row (ASDF) is inset by half a key, like the system keyboard.
         let insetMultiplier: CGFloat = (mode == .letters && rowIndex == 1) ? 0.5 : 0
-
         let letterButtons = buttons.filter {
             if case .character = $0.key { return true }
             return false
@@ -230,7 +292,6 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             button.translatesAutoresizingMaskIntoConstraints = false
             button.heightAnchor.constraint(equalTo: rowView.heightAnchor).isActive = true
             button.centerYAnchor.constraint(equalTo: rowView.centerYAnchor).isActive = true
-
             if index == 0 {
                 button.leadingAnchor.constraint(equalTo: leadingGuide.trailingAnchor).isActive = true
             } else {
@@ -248,25 +309,16 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             for button in letterButtons.dropFirst() {
                 button.widthAnchor.constraint(equalTo: firstLetter.widthAnchor).isActive = true
             }
-        }
-
-        for button in buttons {
-            switch button.key {
-            case .shift, .backspace:
-                if let firstLetter = letterButtons.first {
+            for button in buttons {
+                switch button.key {
+                case .shift, .backspace:
                     button.widthAnchor.constraint(
                         equalTo: firstLetter.widthAnchor,
-                        multiplier: 1.4
+                        multiplier: 1.35
                     ).isActive = true
+                default:
+                    break
                 }
-            case .mode, .nextKeyboard:
-                break
-            case .returnKey:
-                break
-            case .space:
-                button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            case .character:
-                break
             }
         }
 
@@ -284,25 +336,22 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 if case .mode = $0.key { return true }
                 return false
             }) {
-                modeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 42).isActive = true
-                if let next = buttons.first(where: {
-                    if case .nextKeyboard = $0.key { return true }
-                    return false
-                }) {
-                    next.widthAnchor.constraint(equalTo: modeButton.widthAnchor).isActive = true
-                }
-                if let returnButton = buttons.first(where: {
-                    if case .returnKey = $0.key { return true }
-                    return false
-                }) {
-                    returnButton.widthAnchor.constraint(
-                        equalTo: modeButton.widthAnchor,
-                        multiplier: 2.0
-                    ).isActive = true
+                modeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                for button in buttons {
+                    switch button.key {
+                    case .emoji, .nextKeyboard, .period:
+                        button.widthAnchor.constraint(equalTo: modeButton.widthAnchor).isActive = true
+                    case .returnKey:
+                        button.widthAnchor.constraint(
+                            equalTo: modeButton.widthAnchor,
+                            multiplier: 1.85
+                        ).isActive = true
+                    default:
+                        break
+                    }
                 }
             }
         }
-        _ = row
     }
 
     private func applyShiftAppearance() {
@@ -343,6 +392,10 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             delegate?.keyboardView(self, didTapKey: key)
             return
         }
+        if case .emoji = key {
+            delegate?.keyboardViewDidRequestEmojiPanel(self)
+            return
+        }
         delegate?.keyboardView(self, didTapKey: key)
         if case .character = key {
             consumeOneShotShiftIfNeeded()
@@ -379,27 +432,19 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     }
 }
 
-// MARK: - Suggestion bar (plain labels — no UIButton.Configuration / glass)
+// MARK: - Suggestion bar
 
 final class SuggestionBarView: UIView {
     var onSelect: ((KeyboardSuggestion) -> Void)?
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
-    private let topLine = UIView()
-    private let bottomLine = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         clipsToBounds = true
-
-        topLine.translatesAutoresizingMaskIntoConstraints = false
-        bottomLine.translatesAutoresizingMaskIntoConstraints = false
-        topLine.backgroundColor = KeyboardTheme.suggestionSeparator
-        bottomLine.backgroundColor = KeyboardTheme.suggestionSeparator
-        addSubview(topLine)
-        addSubview(bottomLine)
+        isOpaque = false
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.showsHorizontalScrollIndicator = false
@@ -415,20 +460,10 @@ final class SuggestionBarView: UIView {
         scrollView.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            topLine.leadingAnchor.constraint(equalTo: leadingAnchor),
-            topLine.trailingAnchor.constraint(equalTo: trailingAnchor),
-            topLine.topAnchor.constraint(equalTo: topAnchor),
-            topLine.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
-
-            bottomLine.leadingAnchor.constraint(equalTo: leadingAnchor),
-            bottomLine.trailingAnchor.constraint(equalTo: trailingAnchor),
-            bottomLine.bottomAnchor.constraint(equalTo: bottomAnchor),
-            bottomLine.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
-
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: topLine.bottomAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bottomLine.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
@@ -442,8 +477,6 @@ final class SuggestionBarView: UIView {
     required init?(coder: NSCoder) { nil }
 
     func refreshColors() {
-        topLine.backgroundColor = KeyboardTheme.suggestionSeparator
-        bottomLine.backgroundColor = KeyboardTheme.suggestionSeparator
         for case let cell as SuggestionCell in stack.arrangedSubviews {
             cell.refreshColors()
         }
@@ -451,20 +484,14 @@ final class SuggestionBarView: UIView {
 
     func setSuggestions(_ suggestions: [KeyboardSuggestion]) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        isHidden = suggestions.isEmpty
+        // Keep the strip’s height; only content appears/disappears so the panel doesn’t jump.
         for (index, suggestion) in suggestions.enumerated() {
-            if index > 0 {
-                let separator = UIView()
-                separator.translatesAutoresizingMaskIntoConstraints = false
-                separator.backgroundColor = KeyboardTheme.suggestionSeparator
-                separator.widthAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
-                stack.addArrangedSubview(separator)
-            }
             let cell = SuggestionCell(suggestion: suggestion, isBestMatch: index == 0)
             cell.addTarget(self, action: #selector(cellTapped(_:)), for: .touchUpInside)
             stack.addArrangedSubview(cell)
         }
         scrollView.contentOffset = .zero
+        scrollView.isUserInteractionEnabled = !suggestions.isEmpty
     }
 
     @objc private func cellTapped(_ sender: SuggestionCell) {
@@ -483,17 +510,15 @@ final class SuggestionCell: UIControl {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         clipsToBounds = true
-        isOpaque = true
         backgroundColor = isBestMatch ? KeyboardTheme.suggestionHighlight : .clear
+        layer.cornerRadius = 8
 
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textAlignment = .center
         label.textColor = KeyboardTheme.suggestionTextColor
         label.numberOfLines = 1
         label.lineBreakMode = .byTruncatingTail
-        // Plain text rendering — no shadow, blur, material, or opacity on glyphs.
         label.layer.shadowOpacity = 0
-        label.clipsToBounds = false
         addSubview(label)
 
         switch suggestion {
@@ -512,7 +537,7 @@ final class SuggestionCell: UIControl {
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightAnchor.constraint(equalToConstant: KeyboardTheme.suggestionBarHeight - 2),
+            heightAnchor.constraint(equalToConstant: KeyboardTheme.suggestionBarHeight),
         ])
         accessibilityLabel = label.text
     }
@@ -539,33 +564,24 @@ final class SuggestionCell: UIControl {
 final class KeyButton: UIButton {
     private(set) var key: KeyboardKey
     private var shiftState: ShiftState = .off
-    private let bottomEdge = UIView()
+    private let returnAppearance: ReturnKeyAppearance
 
-    init(key: KeyboardKey) {
+    init(key: KeyboardKey, returnAppearance: ReturnKeyAppearance = .greyTitle("return")) {
         self.key = key
+        self.returnAppearance = returnAppearance
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         layer.cornerRadius = KeyboardTheme.keyCornerRadius
+        layer.cornerCurve = .continuous
         clipsToBounds = true
+        // No bottom shadow — flat glass keys.
+        layer.shadowOpacity = 0
         titleLabel?.font = Self.font(for: key)
         titleLabel?.adjustsFontSizeToFitWidth = true
         titleLabel?.baselineAdjustment = .alignCenters
-        setTitleColor(KeyboardTheme.keyTitleColor, for: .normal)
-        tintColor = KeyboardTheme.keyTitleColor
         applyAppearance()
         applyContent()
-        accessibilityLabel = Self.accessibility(for: key)
-
-        bottomEdge.translatesAutoresizingMaskIntoConstraints = false
-        bottomEdge.isUserInteractionEnabled = false
-        bottomEdge.backgroundColor = UIColor.black.withAlphaComponent(0.25)
-        addSubview(bottomEdge)
-        NSLayoutConstraint.activate([
-            bottomEdge.leadingAnchor.constraint(equalTo: leadingAnchor),
-            bottomEdge.trailingAnchor.constraint(equalTo: trailingAnchor),
-            bottomEdge.bottomAnchor.constraint(equalTo: bottomAnchor),
-            bottomEdge.heightAnchor.constraint(equalToConstant: 1),
-        ])
+        accessibilityLabel = Self.accessibility(for: key, returnAppearance: returnAppearance)
     }
 
     @available(*, unavailable)
@@ -580,7 +596,7 @@ final class KeyButton: UIButton {
     func setShiftState(_ state: ShiftState) {
         shiftState = state
         applyAppearance()
-        applyContent(shiftState: state)
+        applyContent()
     }
 
     override var isHighlighted: Bool {
@@ -588,42 +604,39 @@ final class KeyButton: UIButton {
     }
 
     private func applyAppearance() {
+        if case .returnKey = key, isBlueReturn(returnAppearance) {
+            backgroundColor = isHighlighted
+                ? KeyboardTheme.returnBlue.withAlphaComponent(0.75)
+                : KeyboardTheme.returnBlue
+            setTitleColor(.white, for: .normal)
+            tintColor = .white
+            return
+        }
         if case .shift = key, shiftState == .locked {
             backgroundColor = isHighlighted ? KeyboardTheme.highlightedKeyFill : KeyboardTheme.shiftLockedFill
             setTitleColor(KeyboardTheme.shiftLockedTitleColor, for: .normal)
             tintColor = KeyboardTheme.shiftLockedTitleColor
             return
         }
-        let fill: UIColor
-        if isHighlighted {
-            fill = KeyboardTheme.highlightedKeyFill
-        } else if case .shift = key, shiftState == .once {
-            fill = KeyboardTheme.letterKeyFill
-        } else if Self.isFunctionKey(key) {
-            fill = KeyboardTheme.functionKeyFill
-        } else {
-            fill = KeyboardTheme.letterKeyFill
-        }
-        backgroundColor = fill
+        backgroundColor = isHighlighted ? KeyboardTheme.highlightedKeyFill : KeyboardTheme.keyFill
         setTitleColor(KeyboardTheme.keyTitleColor, for: .normal)
         tintColor = KeyboardTheme.keyTitleColor
     }
 
-    private func applyContent(shiftState: ShiftState = .off) {
-        if let image = Self.symbolImage(for: key, shiftState: shiftState) {
+    private func applyContent() {
+        if let image = Self.symbolImage(for: key, shiftState: shiftState, returnAppearance: returnAppearance) {
             setTitle(nil, for: .normal)
             setImage(image, for: .normal)
-        } else {
-            setImage(nil, for: .normal)
-            setTitle(Self.title(for: key), for: .normal)
+            return
         }
+        setImage(nil, for: .normal)
+        setTitle(Self.title(for: key, returnAppearance: returnAppearance), for: .normal)
     }
 
-    private static func isFunctionKey(_ key: KeyboardKey) -> Bool {
-        switch key {
-        case .character: return false
-        case .space: return false
-        default: return true
+    private static func isBlueReturn(_ appearance: ReturnKeyAppearance) -> Bool {
+        switch appearance {
+        case .blueArrow, .blueTitle: return true
+        case .greyTitle: return false
         }
     }
 
@@ -631,29 +644,38 @@ final class KeyButton: UIButton {
         switch key {
         case .character:
             return .systemFont(ofSize: KeyboardTheme.letterFontSize, weight: .regular)
-        case .space, .returnKey, .mode:
+        case .mode, .period:
             return .systemFont(ofSize: KeyboardTheme.functionFontSize, weight: .regular)
+        case .returnKey:
+            return .systemFont(ofSize: KeyboardTheme.functionFontSize, weight: .semibold)
         default:
             return .systemFont(ofSize: KeyboardTheme.letterFontSize, weight: .regular)
         }
     }
 
-    private static func title(for key: KeyboardKey) -> String {
+    private static func title(for key: KeyboardKey, returnAppearance: ReturnKeyAppearance) -> String {
         switch key {
         case .character(let value): return value
-        case .space: return "space"
-        case .returnKey: return "return"
-        case .backspace: return ""
-        case .shift: return ""
+        case .space: return ""
+        case .period: return "."
+        case .returnKey:
+            switch returnAppearance {
+            case .blueArrow: return ""
+            case .blueTitle(let title), .greyTitle(let title): return title
+            }
+        case .backspace, .shift, .emoji, .nextKeyboard: return ""
         case .mode(.letters): return "ABC"
         case .mode(.numbers): return "123"
         case .mode(.symbols): return "#+="
-        case .nextKeyboard: return ""
         }
     }
 
-    private static func symbolImage(for key: KeyboardKey, shiftState: ShiftState) -> UIImage? {
-        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+    private static func symbolImage(
+        for key: KeyboardKey,
+        shiftState: ShiftState,
+        returnAppearance: ReturnKeyAppearance
+    ) -> UIImage? {
+        let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .regular)
         switch key {
         case .shift:
             let name: String
@@ -667,21 +689,37 @@ final class KeyButton: UIButton {
             return UIImage(systemName: "delete.left", withConfiguration: config)
         case .nextKeyboard:
             return UIImage(systemName: "globe", withConfiguration: config)
+        case .emoji:
+            return UIImage(systemName: "face.smiling", withConfiguration: config)
+        case .returnKey:
+            if case .blueArrow = returnAppearance {
+                return UIImage(systemName: "arrow.right", withConfiguration: config)
+            }
+            return nil
         default:
             return nil
         }
     }
 
-    private static func accessibility(for key: KeyboardKey) -> String {
+    private static func accessibility(
+        for key: KeyboardKey,
+        returnAppearance: ReturnKeyAppearance
+    ) -> String {
         switch key {
         case .character(let value): return value
         case .space: return "Space"
-        case .returnKey: return "Return"
+        case .period: return "Period"
+        case .returnKey:
+            switch returnAppearance {
+            case .blueArrow: return "Go"
+            case .blueTitle(let title), .greyTitle(let title): return title
+            }
         case .backspace: return "Delete"
         case .shift: return "Shift"
         case .mode(.letters): return "Letters"
         case .mode(.numbers): return "Numbers"
         case .mode(.symbols): return "Symbols"
+        case .emoji: return "Emoji"
         case .nextKeyboard: return "Next keyboard"
         }
     }
@@ -692,25 +730,20 @@ final class KeyPopupView: UIView {
 
     init(text: String) {
         super.init(frame: .zero)
-        backgroundColor = KeyboardTheme.letterKeyFill
-        layer.cornerRadius = 8
-        layer.borderWidth = 1 / UIScreen.main.scale
-        layer.borderColor = UIColor.black.withAlphaComponent(0.2).cgColor
-        // Soft key shadow only on the popup chrome, not on the glyph.
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.25
-        layer.shadowRadius = 4
-        layer.shadowOffset = CGSize(width: 0, height: 1)
+        backgroundColor = KeyboardTheme.keyFill
+        layer.cornerRadius = 12
+        layer.cornerCurve = .continuous
+        layer.shadowOpacity = 0
 
         label.text = text
-        label.font = .systemFont(ofSize: 36, weight: .light)
+        label.font = .systemFont(ofSize: 34, weight: .regular)
         label.textAlignment = .center
         label.textColor = KeyboardTheme.keyTitleColor
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
             label.centerXAnchor.constraint(equalTo: centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -6),
         ])
     }
 
@@ -718,17 +751,21 @@ final class KeyPopupView: UIView {
     required init?(coder: NSCoder) { nil }
 
     func show(over buttonFrame: CGRect, in bounds: CGRect) {
-        let width = max(buttonFrame.width + 14, 52)
-        let height: CGFloat = 56
+        let width = max(buttonFrame.width + 16, 54)
+        let height: CGFloat = 54
         var x = buttonFrame.midX - width / 2
         x = max(4, min(x, bounds.width - width - 4))
-        let y = max(4, buttonFrame.minY - height + 8)
+        let y = max(4, buttonFrame.minY - height + 10)
         frame = CGRect(x: x, y: y, width: width, height: height)
     }
 }
 
 enum KeyboardLayout {
-    static func rows(for mode: KeyboardMode, showsNextKeyboard: Bool) -> [[KeyboardKey]] {
+    static func rows(
+        for mode: KeyboardMode,
+        showsNextKeyboard: Bool,
+        showsPeriodKey: Bool
+    ) -> [[KeyboardKey]] {
         switch mode {
         case .letters:
             let top = "qwertyuiop".map { KeyboardKey.character(String($0)) }
@@ -736,30 +773,39 @@ enum KeyboardLayout {
             let bottom: [KeyboardKey] = [.shift]
                 + "zxcvbnm".map { KeyboardKey.character(String($0)) }
                 + [.backspace]
-            var controls: [KeyboardKey] = [.mode(.numbers)]
-            if showsNextKeyboard { controls.append(.nextKeyboard) }
-            controls.append(contentsOf: [.space, .returnKey])
-            return [top, mid, bottom, controls]
+            return [top, mid, bottom, controlRow(showsNextKeyboard: showsNextKeyboard, showsPeriodKey: showsPeriodKey)]
         case .numbers:
             let top = "1234567890".map { KeyboardKey.character(String($0)) }
             let mid = Array("-/:;()$&@\"").map { KeyboardKey.character(String($0)) }
             let bottom: [KeyboardKey] = [.mode(.symbols)]
                 + Array(".,?!'").map { KeyboardKey.character(String($0)) }
                 + [.backspace]
-            var controls: [KeyboardKey] = [.mode(.letters)]
-            if showsNextKeyboard { controls.append(.nextKeyboard) }
-            controls.append(contentsOf: [.space, .returnKey])
-            return [top, mid, bottom, controls]
+            return [top, mid, bottom, controlRow(showsNextKeyboard: showsNextKeyboard, showsPeriodKey: showsPeriodKey, lettersMode: true)]
         case .symbols:
             let top = Array("[]{}#%^*+=").map { KeyboardKey.character(String($0)) }
             let mid = Array("_\\|/~<>€£¥").map { KeyboardKey.character(String($0)) }
             let bottom: [KeyboardKey] = [.mode(.numbers)]
                 + Array(".,?!'").map { KeyboardKey.character(String($0)) }
                 + [.backspace]
-            var controls: [KeyboardKey] = [.mode(.letters)]
-            if showsNextKeyboard { controls.append(.nextKeyboard) }
-            controls.append(contentsOf: [.space, .returnKey])
-            return [top, mid, bottom, controls]
+            return [top, mid, bottom, controlRow(showsNextKeyboard: showsNextKeyboard, showsPeriodKey: showsPeriodKey, lettersMode: true)]
         }
+    }
+
+    private static func controlRow(
+        showsNextKeyboard: Bool,
+        showsPeriodKey: Bool,
+        lettersMode: Bool = false
+    ) -> [KeyboardKey] {
+        var row: [KeyboardKey] = [lettersMode ? .mode(.letters) : .mode(.numbers)]
+        if showsNextKeyboard {
+            row.append(.nextKeyboard)
+        }
+        row.append(.emoji)
+        row.append(.space)
+        if showsPeriodKey {
+            row.append(.period)
+        }
+        row.append(.returnKey)
+        return row
     }
 }

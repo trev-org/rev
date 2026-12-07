@@ -15,12 +15,16 @@ enum KeyboardSuggestion: Equatable {
 
 /// Owns emoji search, snippet store, and frecency for the keyboard extension.
 final class KeyboardSuggestionEngine {
-    private var emojiSearch: EmojiSearch
+    private(set) var emojiSearch: EmojiSearch
     private var snippetStore: SnippetStore
-    private var usage: UsageStore
+    private(set) var usage: UsageStore
     private var skinTone: SkinTone = .none
     /// False when snippets are read from the App Group (writable only with Full Access).
     private var snippetsAreLocal = true
+
+    /// Shared with the in-keyboard emoji panel.
+    var emojiSearchForPanel: EmojiSearch { emojiSearch }
+    var usageForPanel: UsageStore { usage }
 
     init() {
         let usageStore = UsageStore(storage: SharedContainer.makeUsageStorage())
