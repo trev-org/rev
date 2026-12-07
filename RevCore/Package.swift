@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "RevCore",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
     products: [.library(name: "RevCore", targets: ["RevCore"])],
     targets: [
         .target(name: "RevCore", resources: [.copy("Resources/emoji.json")]),

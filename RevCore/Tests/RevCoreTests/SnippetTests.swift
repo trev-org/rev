@@ -193,27 +193,3 @@ private final class SnippetIDSequence: @unchecked Sendable {
         return UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", value))!
     }
 }
-
-private final class MemorySnippetStorage: SnippetStorage, @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedData: Data?
-
-    init(data: Data? = nil) {
-        storedData = data
-    }
-
-    var data: Data? {
-        lock.lock(); defer { lock.unlock() }
-        return storedData
-    }
-
-    func load() throws -> Data? {
-        lock.lock(); defer { lock.unlock() }
-        return storedData
-    }
-
-    func save(_ data: Data) throws {
-        lock.lock(); defer { lock.unlock() }
-        storedData = data
-    }
-}

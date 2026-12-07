@@ -52,7 +52,8 @@ public struct SnippetKeywordIndex: Sendable {
     }
 
     fileprivate let candidatesByLastCharacter: [Character: [Candidate]]
-    fileprivate let longestKeywordCount: Int
+    /// Longest keyword length; used when scanning a document-context suffix.
+    public let longestKeywordCount: Int
 
     public init(snippets: [Snippet]) {
         let candidates: [Candidate] = snippets.compactMap { snippet -> Candidate? in

@@ -46,12 +46,19 @@ public struct EmojiStore: Sendable {
 
     /// The emoji database bundled in this package's resources.
     public static func bundled() throws -> EmojiStore {
-        // Inside a SwiftPM-assembled .app the resource bundle lives in Contents/Resources;
-        // look there first so we never depend on SwiftPM's build-directory fallback path.
-        let appBundled = Bundle.main.resourceURL
-            .map { $0.appendingPathComponent("RevCore_RevCore.bundle") }
-            .flatMap(Bundle.init(url:))?
-            .url(forResource: "emoji", withExtension: "json")
+        // Inside a SwiftPM-assembled .app / appex the resource bundle lives next to the
+        // executable resources; look there first so we never depend on SwiftPM's
+        // build-directory fallback path.
+        let candidates: [URL?] = [
+            Bundle.main.resourceURL?.appendingPathComponent("RevCore_RevCore.bundle"),
+            Bundle.main.bundleURL.appendingPathComponent("RevCore_RevCore.bundle"),
+            Bundle.main.privateFrameworksURL?.appendingPathComponent("RevCore_RevCore.bundle"),
+        ]
+        let appBundled = candidates
+            .compactMap { $0 }
+            .compactMap(Bundle.init(url:))
+            .compactMap { $0.url(forResource: "emoji", withExtension: "json") }
+            .first
         guard let url = appBundled ?? Bundle.module.url(forResource: "emoji", withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)
         }

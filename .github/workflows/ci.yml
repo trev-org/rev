@@ -20,6 +20,12 @@ jobs:
             -destination 'platform=macOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build
           test -f build/Build/Products/Debug/Rev.app/Contents/Resources/Assets.car
+      - name: Build iOS app + keyboard (Simulator)
+        run: |
+          xcodebuild -project Rev.xcodeproj -scheme ReviOS -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-ios \
+            CODE_SIGNING_ALLOWED=NO build
       - name: Build SwiftPM app bundle
         run: |
           XCODE_APP_PATH="$PWD/build/Build/Products/Debug/Rev.app"

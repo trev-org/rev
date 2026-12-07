@@ -8,7 +8,8 @@
   legacy data/defaults migration, and bundled emoji JSON integrity. Runs on macOS and Linux with
   a Swift 6 toolchain (the targets use Swift 5 language mode).
 - CI (`.github/workflows/ci.yml`, macos-15 runner): `xcodegen generate`, `xcodebuild build`
-  (unsigned), `swift test`, and a check that `emoji.json` matches a fresh regeneration.
+  for the macOS **Rev** scheme and the iOS **ReviOS** scheme (Simulator, unsigned),
+  `swift test`, and a check that `emoji.json` matches a fresh regeneration.
 
 CI cannot grant Accessibility to a custom app, so everything below is manual.
 

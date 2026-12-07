@@ -49,6 +49,7 @@ final class SnippetController: ObservableObject {
                 fileURL: JSONFileSnippetStorage.defaultFileURL()
             )
         )
+        _ = SnippetDefaults.seedIfNeeded(store: snippetStore)
         store = snippetStore
         model = SnippetModel(store: snippetStore)
         cachedKeywordIndex = SnippetKeywordIndex(
