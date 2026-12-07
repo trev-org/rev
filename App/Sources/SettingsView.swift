@@ -6,6 +6,7 @@ import RevCore
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var tools: ToolsController
+    @EnvironmentObject var keepAwake: KeepAwakeController
 
     var body: some View {
         Form {
@@ -76,6 +77,47 @@ struct SettingsView: View {
             }
             Section("Do not record clipboard items from these apps") {
                 BundleIDListEditor(items: $settings.clipboardExcludedApps)
+            }
+            Section("Keep Awake") {
+                Toggle("Allow display to sleep", isOn: $settings.keepAwakeAllowDisplaySleep)
+                Toggle(
+                    "Restart last session at launch",
+                    isOn: $settings.keepAwakeRestartLastSessionAtLaunch
+                )
+                Toggle(
+                    "End session when battery drops below threshold",
+                    isOn: $settings.keepAwakeStopOnLowBattery
+                )
+                if settings.keepAwakeStopOnLowBattery {
+                    Stepper(
+                        "Minimum battery: \(settings.keepAwakeBatteryThreshold)%",
+                        value: $settings.keepAwakeBatteryThreshold,
+                        in: KeepAwakeBatteryPolicy.minimumAllowedPercentage...KeepAwakeBatteryPolicy.maximumAllowedPercentage,
+                        step: 5
+                    )
+                }
+                Toggle(
+                    "Global shortcut to toggle indefinitely",
+                    isOn: $settings.keepAwakeShortcutEnabled
+                )
+                if settings.keepAwakeShortcutEnabled {
+                    HStack {
+                        Text("Keyboard shortcut")
+                        Spacer()
+                        HotKeyRecorderView(
+                            key: $settings.keepAwakeHotKeyKey,
+                            modifiers: $settings.keepAwakeHotKeyModifiers
+                        )
+                        .frame(width: 140, height: 24)
+                    }
+                    Text("Click the shortcut field, then press a modified key. Toggles Keep Awake indefinitely.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let error = keepAwake.hotKeyError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                Text("Uses macOS power assertions (no root required). Closing a MacBook lid without an external display still sleeps the Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Launch at login") {
                 LaunchAtLoginControl(launch: LaunchAtLogin.shared)

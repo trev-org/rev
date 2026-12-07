@@ -63,9 +63,49 @@ final class AppSettings: ObservableObject {
     @Published var snippetExcludedApps: [String] {
         didSet { defaults.set(snippetExcludedApps, forKey: "snippetExcludedApps") }
     }
+    @Published var keepAwakeAllowDisplaySleep: Bool {
+        didSet { defaults.set(keepAwakeAllowDisplaySleep, forKey: "keepAwakeAllowDisplaySleep") }
+    }
+    @Published var keepAwakeStopOnLowBattery: Bool {
+        didSet { defaults.set(keepAwakeStopOnLowBattery, forKey: "keepAwakeStopOnLowBattery") }
+    }
+    @Published var keepAwakeBatteryThreshold: Int {
+        didSet { defaults.set(keepAwakeBatteryThreshold, forKey: "keepAwakeBatteryThreshold") }
+    }
+    @Published var keepAwakeRestartLastSessionAtLaunch: Bool {
+        didSet {
+            defaults.set(
+                keepAwakeRestartLastSessionAtLaunch,
+                forKey: "keepAwakeRestartLastSessionAtLaunch"
+            )
+        }
+    }
+    @Published var keepAwakeShortcutEnabled: Bool {
+        didSet { defaults.set(keepAwakeShortcutEnabled, forKey: "keepAwakeShortcutEnabled") }
+    }
+    @Published var keepAwakeHotKeyKey: String {
+        didSet { defaults.set(keepAwakeHotKeyKey, forKey: "keepAwakeHotKeyKey") }
+    }
+    @Published var keepAwakeHotKeyModifiers: Int {
+        didSet { defaults.set(keepAwakeHotKeyModifiers, forKey: "keepAwakeHotKeyModifiers") }
+    }
     /// Set only when the user finishes onboarding (closing it partway leaves this false).
     @Published var onboardingCompleted: Bool {
         didSet { defaults.set(onboardingCompleted, forKey: OnboardingFlow.completedDefaultsKey) }
+    }
+
+    var keepAwakeLastSession: KeepAwakeSavedSession? {
+        get {
+            guard let data = defaults.data(forKey: "keepAwakeLastSession") else { return nil }
+            return try? JSONDecoder().decode(KeepAwakeSavedSession.self, from: data)
+        }
+        set {
+            if let newValue, let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: "keepAwakeLastSession")
+            } else {
+                defaults.removeObject(forKey: "keepAwakeLastSession")
+            }
+        }
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -88,6 +128,14 @@ final class AppSettings: ObservableObject {
             "snippetExpansionEnabled": true,
             "snippetRequiresWordBoundary": true,
             "snippetExcludedApps": [],
+            "keepAwakeAllowDisplaySleep": false,
+            "keepAwakeStopOnLowBattery": false,
+            "keepAwakeBatteryThreshold": KeepAwakeBatteryPolicy.defaultMinimumPercentage,
+            "keepAwakeRestartLastSessionAtLaunch": false,
+            "keepAwakeShortcutEnabled": false,
+            "keepAwakeHotKeyKey": "A",
+            "keepAwakeHotKeyModifiers": GlobalHotKeyConfiguration.control
+                | GlobalHotKeyConfiguration.option,
         ])
         enabled = defaults.bool(forKey: "enabled")
         blocklist = defaults.stringArray(forKey: "blocklist") ?? Self.defaultBlocklist
@@ -116,6 +164,27 @@ final class AppSettings: ObservableObject {
         snippetExpansionEnabled = defaults.bool(forKey: "snippetExpansionEnabled")
         snippetRequiresWordBoundary = defaults.bool(forKey: "snippetRequiresWordBoundary")
         snippetExcludedApps = defaults.stringArray(forKey: "snippetExcludedApps") ?? []
+        keepAwakeAllowDisplaySleep = defaults.bool(forKey: "keepAwakeAllowDisplaySleep")
+        keepAwakeStopOnLowBattery = defaults.bool(forKey: "keepAwakeStopOnLowBattery")
+        let storedBatteryThreshold = defaults.integer(forKey: "keepAwakeBatteryThreshold")
+        keepAwakeBatteryThreshold = min(
+            max(
+                storedBatteryThreshold == 0
+                    ? KeepAwakeBatteryPolicy.defaultMinimumPercentage
+                    : storedBatteryThreshold,
+                KeepAwakeBatteryPolicy.minimumAllowedPercentage
+            ),
+            KeepAwakeBatteryPolicy.maximumAllowedPercentage
+        )
+        keepAwakeRestartLastSessionAtLaunch = defaults.bool(
+            forKey: "keepAwakeRestartLastSessionAtLaunch"
+        )
+        keepAwakeShortcutEnabled = defaults.bool(forKey: "keepAwakeShortcutEnabled")
+        keepAwakeHotKeyKey = defaults.string(forKey: "keepAwakeHotKeyKey") ?? "A"
+        let keepAwakeModifiers = defaults.integer(forKey: "keepAwakeHotKeyModifiers")
+        keepAwakeHotKeyModifiers = keepAwakeModifiers == 0
+            ? (GlobalHotKeyConfiguration.control | GlobalHotKeyConfiguration.option)
+            : keepAwakeModifiers
         onboardingCompleted = defaults.bool(forKey: OnboardingFlow.completedDefaultsKey)
     }
 

@@ -11,9 +11,11 @@ struct RevApp: App {
     @StateObject private var clipboardHistory: ClipboardHistoryController
     @StateObject private var tools: ToolsController
     @StateObject private var snippets: SnippetController
+    @StateObject private var keepAwake: KeepAwakeController
 
     init() {
         _ = MenuBarIcon.image
+        _ = MenuBarIcon.activeImage
         let migration = LegacyDataMigration.migrate()
         for error in migration.errors {
             NSLog("rev: legacy data migration failed: \(error)")
@@ -22,6 +24,7 @@ struct RevApp: App {
         _clipboardHistory = StateObject(wrappedValue: ClipboardHistoryController.shared)
         _tools = StateObject(wrappedValue: ToolsController.shared)
         _snippets = StateObject(wrappedValue: SnippetController.shared)
+        _keepAwake = StateObject(wrappedValue: KeepAwakeController.shared)
     }
 
     var body: some Scene {
@@ -32,11 +35,12 @@ struct RevApp: App {
                 .environmentObject(clipboardHistory)
                 .environmentObject(tools)
                 .environmentObject(snippets)
+                .environmentObject(keepAwake)
         } label: {
-            // Use this exact instance; name-based loading can drop isTemplate for raw SVGs.
-            Image(nsImage: MenuBarIcon.image)
+            // Use these exact instances; name-based loading can drop isTemplate for raw SVGs.
+            Image(nsImage: MenuBarIcon.image(keepAwakeActive: keepAwake.isActive))
                 .renderingMode(.template)
-                .accessibilityLabel("rev")
+                .accessibilityLabel(keepAwake.isActive ? "rev (Keep Awake active)" : "rev")
         }
     }
 }
@@ -47,11 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AppController.shared.start()
             ClipboardHistoryController.shared.start()
             ToolsController.shared.start()
+            KeepAwakeController.shared.start()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
+            KeepAwakeController.shared.prepareForTermination()
             AppController.shared.flushEmojiHistory()
             ClipboardHistoryController.shared.flush()
             SnippetController.shared.flush()
