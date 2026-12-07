@@ -16,6 +16,13 @@ struct MenuBarIconRuntimeTest {
         precondition(image.isTemplate, "Menu bar icon is not a template")
         precondition(image.size.height == 18, "Unexpected icon height")
         precondition(image.size.width > 0, "Unexpected icon width")
+
+        guard let activeImage = MenuBarIcon.loadActive(bundle: bundle) else {
+            fatalError("Rev.app did not load MenuBarIconActiveTemplate.svg")
+        }
+        precondition(activeImage.isTemplate, "Active menu bar icon is not a template")
+        precondition(activeImage.size.height == 18, "Unexpected active icon height")
+        precondition(activeImage.size.width > 0, "Unexpected active icon width")
     }
 }
 #endif

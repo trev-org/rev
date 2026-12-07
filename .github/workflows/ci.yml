@@ -26,23 +26,29 @@ jobs:
           ARCHS="$(uname -m)" scripts/build-app.sh
           SWIFTPM_APP_PATH="$PWD/build/Rev.app"
           ICON_PATH="$SWIFTPM_APP_PATH/Contents/Resources/MenuBarIconTemplate.svg"
+          ACTIVE_ICON_PATH="$SWIFTPM_APP_PATH/Contents/Resources/MenuBarIconActiveTemplate.svg"
           test -s "$ICON_PATH"
+          test -s "$ACTIVE_ICON_PATH"
           python3 - <<'PY'
           import json
           import xml.etree.ElementTree as ET
-          properties = json.load(open(
-              "App/Resources/Assets.xcassets/MenuBarIcon.imageset/Contents.json"
-          ))["properties"]
-          assert properties["preserves-vector-representation"] is True
-          assert properties["template-rendering-intent"] == "template"
-          root = ET.parse(
-              "App/Resources/Assets.xcassets/MenuBarIcon.imageset/menubar-icon.svg"
-          ).getroot()
-          children = list(root)
-          assert root.attrib["fill"] == "none"
-          assert len(children) == 1
-          assert children[0].tag.endswith("path")
-          assert children[0].attrib["fill"] == "black"
+          for imageset, svg_name in [
+              ("MenuBarIcon.imageset", "menubar-icon.svg"),
+              ("MenuBarIconActive.imageset", "menubar-icon-active.svg"),
+          ]:
+              properties = json.load(open(
+                  f"App/Resources/Assets.xcassets/{imageset}/Contents.json"
+              ))["properties"]
+              assert properties["preserves-vector-representation"] is True
+              assert properties["template-rendering-intent"] == "template"
+              root = ET.parse(
+                  f"App/Resources/Assets.xcassets/{imageset}/{svg_name}"
+              ).getroot()
+              children = list(root)
+              assert root.attrib["fill"] == "none"
+              assert len(children) == 1
+              assert children[0].tag.endswith("path")
+              assert children[0].attrib["fill"] == "black"
           PY
           xcrun swiftc -swift-version 6 App/Sources/MenuBarIcon.swift \
             App/Tests/MenuBarIconRuntimeTest.swift \

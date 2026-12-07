@@ -56,10 +56,13 @@ for b in "$BIN_DIR"/*.bundle; do
   [[ -e "$b" ]] && cp -R "$b" "$APP/Contents/Resources/"
 done
 
-# Xcode compiles this into Assets.car; the hand-assembled SwiftPM app needs the source image.
+# Xcode compiles these into Assets.car; the hand-assembled SwiftPM app needs the source images.
 MENU_BAR_ICON="$APP/Contents/Resources/MenuBarIconTemplate.svg"
 cp App/Resources/Assets.xcassets/MenuBarIcon.imageset/menubar-icon.svg "$MENU_BAR_ICON"
 [[ -s "$MENU_BAR_ICON" ]] || { echo "error: menu bar icon was not bundled" >&2; exit 1; }
+MENU_BAR_ACTIVE_ICON="$APP/Contents/Resources/MenuBarIconActiveTemplate.svg"
+cp App/Resources/Assets.xcassets/MenuBarIconActive.imageset/menubar-icon-active.svg "$MENU_BAR_ACTIVE_ICON"
+[[ -s "$MENU_BAR_ACTIVE_ICON" ]] || { echo "error: active menu bar icon was not bundled" >&2; exit 1; }
 
 # App icon.
 ICONSET="$(mktemp -d)/AppIcon.iconset"

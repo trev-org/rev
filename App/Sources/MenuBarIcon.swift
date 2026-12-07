@@ -6,6 +6,8 @@ import Foundation
 enum MenuBarIcon {
     static let assetName = "MenuBarIcon"
     static let swiftPMResourceName = "MenuBarIconTemplate"
+    static let activeAssetName = "MenuBarIconActive"
+    static let activeSwiftPMResourceName = "MenuBarIconActiveTemplate"
     static let pointHeight: CGFloat = 18
 
     /// Retained for the app lifetime and passed directly to the status-item label.
@@ -21,7 +23,44 @@ enum MenuBarIcon {
         return prepare(fallback)
     }()
 
+    /// Filled badge variant shown while Keep Awake is active.
+    static let activeImage: NSImage = {
+        if let image = loadActive() {
+            return image
+        }
+        NSLog("rev: failed to load the active menu bar icon")
+        let fallback = NSImage(
+            systemSymbolName: "bolt.square.fill",
+            accessibilityDescription: "rev (Keep Awake active)"
+        ) ?? image
+        return prepare(fallback)
+    }()
+
+    static func image(keepAwakeActive: Bool) -> NSImage {
+        keepAwakeActive ? activeImage : image
+    }
+
     static func load(bundle: Bundle = .main) -> NSImage? {
+        load(
+            assetName: assetName,
+            swiftPMResourceName: swiftPMResourceName,
+            bundle: bundle
+        )
+    }
+
+    static func loadActive(bundle: Bundle = .main) -> NSImage? {
+        load(
+            assetName: activeAssetName,
+            swiftPMResourceName: activeSwiftPMResourceName,
+            bundle: bundle
+        )
+    }
+
+    private static func load(
+        assetName: String,
+        swiftPMResourceName: String,
+        bundle: Bundle
+    ) -> NSImage? {
         if let image = bundle.image(forResource: NSImage.Name(assetName)) {
             return prepare(image)
         }
