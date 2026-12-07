@@ -103,14 +103,14 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func shouldAutocapitalize() -> Bool {
-        switch textDocumentProxy.autocapitalizationType {
+        switch textDocumentProxy.autocapitalizationType ?? .sentences {
         case .none:
             return false
         case .words:
             return isWordStart()
         case .allCharacters:
             return true
-        case .sentences, .unspecified:
+        case .sentences:
             return isSentenceStart()
         @unknown default:
             return isSentenceStart()
