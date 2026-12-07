@@ -604,7 +604,7 @@ final class KeyButton: UIButton {
     }
 
     private func applyAppearance() {
-        if case .returnKey = key, isBlueReturn(returnAppearance) {
+        if case .returnKey = key, Self.isBlueReturn(returnAppearance) {
             backgroundColor = isHighlighted
                 ? KeyboardTheme.returnBlue.withAlphaComponent(0.75)
                 : KeyboardTheme.returnBlue
