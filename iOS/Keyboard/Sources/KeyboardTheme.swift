@@ -2,8 +2,9 @@ import UIKit
 
 /// Colors and metrics matching the iOS 26+ floating glass keyboard on iPhone.
 enum KeyboardTheme {
-    /// Reserved strip so appearing suggestions don’t resize the input view.
     static let suggestionBarHeight: CGFloat = 44
+    /// Gap between suggestion strip and first key row when the strip is visible.
+    static let suggestionToKeysSpacing: CGFloat = 4
     static let emojiFontSize: CGFloat = 30
     static let keyHeightPortrait: CGFloat = 42
     static let keyHeightLandscape: CGFloat = 32
@@ -19,9 +20,9 @@ enum KeyboardTheme {
     static let keyCornerRadius: CGFloat = 10
     static let letterFontSize: CGFloat = 21
     static let functionFontSize: CGFloat = 15
-    /// iPhone 14 portrait keyboard area (panel + suggestion strip).
-    static let portraitKeyboardHeight: CGFloat = 286
-    static let landscapeKeyboardHeight: CGFloat = 210
+    /// Compact height with the suggestion strip collapsed (iPhone 14 portrait).
+    static let portraitKeyboardHeight: CGFloat = 242
+    static let landscapeKeyboardHeight: CGFloat = 180
     static let returnBlue = UIColor(red: 0.04, green: 0.48, blue: 1.0, alpha: 1)
 
     static var isDark: Bool {
@@ -31,30 +32,41 @@ enum KeyboardTheme {
     /// Root view behind the floating panel stays clear so the host app shows through.
     static var rootBackground: UIColor { .clear }
 
+    /// Opaque letter-key fill so wallpaper doesn’t show through.
     static var keyFill: UIColor {
         UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor.white.withAlphaComponent(0.22)
+                return UIColor(red: 0.42, green: 0.42, blue: 0.43, alpha: 1)
             }
-            return UIColor.white.withAlphaComponent(0.92)
+            return .white
+        }
+    }
+
+    /// Darker opaque fill for shift/delete/123/emoji/space/period (native special keys).
+    static var specialKeyFill: UIColor {
+        UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.28, green: 0.28, blue: 0.29, alpha: 1)
+            }
+            return UIColor(red: 0.68, green: 0.70, blue: 0.73, alpha: 1)
         }
     }
 
     static var highlightedKeyFill: UIColor {
         UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor.white.withAlphaComponent(0.38)
+                return UIColor(red: 0.55, green: 0.55, blue: 0.56, alpha: 1)
             }
-            return UIColor.white.withAlphaComponent(0.7)
+            return UIColor(red: 0.82, green: 0.83, blue: 0.85, alpha: 1)
         }
     }
 
     static var shiftLockedFill: UIColor {
         UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor.white.withAlphaComponent(0.92)
+                return .white
             }
-            return UIColor.black.withAlphaComponent(0.85)
+            return UIColor(red: 0.15, green: 0.15, blue: 0.16, alpha: 1)
         }
     }
 
@@ -89,8 +101,14 @@ enum KeyboardTheme {
         size.width > size.height ? rowSpacingLandscape : rowSpacingPortrait
     }
 
-    static func keyboardHeight(for size: CGSize) -> CGFloat {
+    static func baseKeyboardHeight(for size: CGSize) -> CGFloat {
         size.width > size.height ? landscapeKeyboardHeight : portraitKeyboardHeight
+    }
+
+    static func keyboardHeight(for size: CGSize, showingSuggestions: Bool) -> CGFloat {
+        let base = baseKeyboardHeight(for: size)
+        guard showingSuggestions else { return base }
+        return base + suggestionBarHeight + suggestionToKeysSpacing
     }
 
     /// Best available chrome material; newer OS materials read more “Liquid Glass”.

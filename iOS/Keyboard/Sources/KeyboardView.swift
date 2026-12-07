@@ -54,6 +54,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     private var shiftButtons: [KeyButton] = []
     private var lastShiftTap: TimeInterval = 0
     private var heightConstraint: NSLayoutConstraint?
+    private var suggestionBarHeightConstraint: NSLayoutConstraint?
+    private var keysTopSpacingConstraint: NSLayoutConstraint?
+    private var showingSuggestions = false
     private var popupView: KeyPopupView?
 
     var enableInputClicksWhenVisible: Bool { true }
@@ -79,14 +82,16 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        updateHeightConstraint()
+        updateHeightConstraint(animated: false)
     }
 
     func attachHeightConstraint(to host: UIView) -> NSLayoutConstraint {
+        let size = bounds.isEmpty ? CGSize(width: 390, height: 844) : bounds.size
         let constraint = host.heightAnchor.constraint(
-            equalToConstant: KeyboardTheme.keyboardHeight(for: bounds.isEmpty
-                ? CGSize(width: 390, height: 844)
-                : bounds.size)
+            equalToConstant: KeyboardTheme.keyboardHeight(
+                for: size,
+                showingSuggestions: showingSuggestions
+            )
         )
         constraint.priority = UILayoutPriority(999)
         constraint.isActive = true
@@ -114,6 +119,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     func setSuggestions(_ suggestions: [KeyboardSuggestion]) {
         suggestionBar.setSuggestions(suggestions)
+        setSuggestionBarVisible(!suggestions.isEmpty, animated: true)
     }
 
     func setShiftState(_ state: ShiftState) {
@@ -184,16 +190,20 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     private func setupSuggestionBar() {
         suggestionBar.translatesAutoresizingMaskIntoConstraints = false
+        suggestionBar.clipsToBounds = true
+        suggestionBar.alpha = 0
         suggestionBar.onSelect = { [weak self] suggestion in
             guard let self else { return }
             self.delegate?.keyboardView(self, didSelect: suggestion)
         }
         panel.contentView.addSubview(suggestionBar)
+        let height = suggestionBar.heightAnchor.constraint(equalToConstant: 0)
+        suggestionBarHeightConstraint = height
         NSLayoutConstraint.activate([
             suggestionBar.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor),
             suggestionBar.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor),
             suggestionBar.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 4),
-            suggestionBar.heightAnchor.constraint(equalToConstant: KeyboardTheme.suggestionBarHeight),
+            height,
         ])
     }
 
@@ -204,6 +214,11 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         keyRowsStack.spacing = KeyboardTheme.rowSpacingPortrait
         keyRowsStack.translatesAutoresizingMaskIntoConstraints = false
         panel.contentView.addSubview(keyRowsStack)
+        let topSpacing = keyRowsStack.topAnchor.constraint(
+            equalTo: suggestionBar.bottomAnchor,
+            constant: 0
+        )
+        keysTopSpacingConstraint = topSpacing
         NSLayoutConstraint.activate([
             keyRowsStack.leadingAnchor.constraint(
                 equalTo: panel.contentView.leadingAnchor,
@@ -213,10 +228,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 equalTo: panel.contentView.trailingAnchor,
                 constant: -KeyboardTheme.keysHorizontalInset
             ),
-            keyRowsStack.topAnchor.constraint(
-                equalTo: suggestionBar.bottomAnchor,
-                constant: 4
-            ),
+            topSpacing,
             keyRowsStack.bottomAnchor.constraint(
                 equalTo: panel.contentView.bottomAnchor,
                 constant: -8
@@ -224,9 +236,59 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         ])
     }
 
-    private func updateHeightConstraint() {
-        heightConstraint?.constant = KeyboardTheme.keyboardHeight(for: bounds.size)
-        keyRowsStack.spacing = KeyboardTheme.rowSpacing(for: bounds.size)
+    private func setSuggestionBarVisible(_ visible: Bool, animated: Bool) {
+        guard showingSuggestions != visible else {
+            updateHeightConstraint(animated: false)
+            return
+        }
+        showingSuggestions = visible
+        let apply = {
+            self.suggestionBarHeightConstraint?.constant = visible
+                ? KeyboardTheme.suggestionBarHeight
+                : 0
+            self.keysTopSpacingConstraint?.constant = visible
+                ? KeyboardTheme.suggestionToKeysSpacing
+                : 0
+            self.suggestionBar.alpha = visible ? 1 : 0
+            self.updateHeightConstraint(animated: false)
+            self.superview?.layoutIfNeeded()
+            self.layoutIfNeeded()
+        }
+        if animated {
+            UIView.animate(
+                withDuration: 0.2,
+                delay: 0,
+                options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+                animations: apply
+            )
+        } else {
+            apply()
+        }
+    }
+
+    private func updateHeightConstraint(animated: Bool = false) {
+        let size = bounds.isEmpty ? CGSize(width: 390, height: 844) : bounds.size
+        let target = KeyboardTheme.keyboardHeight(
+            for: size,
+            showingSuggestions: showingSuggestions
+        )
+        keyRowsStack.spacing = KeyboardTheme.rowSpacing(for: size)
+        guard let heightConstraint else { return }
+        guard abs(heightConstraint.constant - target) > 0.5 else { return }
+        let apply = { heightConstraint.constant = target }
+        if animated {
+            UIView.animate(
+                withDuration: 0.2,
+                delay: 0,
+                options: [.curveEaseInOut, .beginFromCurrentState],
+                animations: {
+                    apply()
+                    self.superview?.layoutIfNeeded()
+                }
+            )
+        } else {
+            apply()
+        }
     }
 
     private func rebuildKeys() {
@@ -258,7 +320,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             keyRowsStack.addArrangedSubview(rowView)
         }
         applyShiftAppearance()
-        updateHeightConstraint()
+        updateHeightConstraint(animated: false)
     }
 
     private func layout(buttons: [KeyButton], in rowView: UIView, rowIndex: Int) {
@@ -484,7 +546,6 @@ final class SuggestionBarView: UIView {
 
     func setSuggestions(_ suggestions: [KeyboardSuggestion]) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        // Keep the strip’s height; only content appears/disappears so the panel doesn’t jump.
         for (index, suggestion) in suggestions.enumerated() {
             let cell = SuggestionCell(suggestion: suggestion, isBestMatch: index == 0)
             cell.addTarget(self, action: #selector(cellTapped(_:)), for: .touchUpInside)
@@ -606,7 +667,7 @@ final class KeyButton: UIButton {
     private func applyAppearance() {
         if case .returnKey = key, Self.isBlueReturn(returnAppearance) {
             backgroundColor = isHighlighted
-                ? KeyboardTheme.returnBlue.withAlphaComponent(0.75)
+                ? KeyboardTheme.returnBlue.withAlphaComponent(0.85)
                 : KeyboardTheme.returnBlue
             setTitleColor(.white, for: .normal)
             tintColor = .white
@@ -618,9 +679,21 @@ final class KeyButton: UIButton {
             tintColor = KeyboardTheme.shiftLockedTitleColor
             return
         }
-        backgroundColor = isHighlighted ? KeyboardTheme.highlightedKeyFill : KeyboardTheme.keyFill
+        let fill = Self.usesSpecialFill(key)
+            ? KeyboardTheme.specialKeyFill
+            : KeyboardTheme.keyFill
+        backgroundColor = isHighlighted ? KeyboardTheme.highlightedKeyFill : fill
         setTitleColor(KeyboardTheme.keyTitleColor, for: .normal)
         tintColor = KeyboardTheme.keyTitleColor
+    }
+
+    private static func usesSpecialFill(_ key: KeyboardKey) -> Bool {
+        switch key {
+        case .character:
+            return false
+        case .shift, .backspace, .mode, .space, .period, .emoji, .nextKeyboard, .returnKey:
+            return true
+        }
     }
 
     private func applyContent() {
