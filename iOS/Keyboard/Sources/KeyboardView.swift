@@ -55,9 +55,10 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     private var lastShiftTap: TimeInterval = 0
     private var heightConstraint: NSLayoutConstraint?
     private var suggestionBarHeightConstraint: NSLayoutConstraint?
-    private var keysTopSpacingConstraint: NSLayoutConstraint?
+    private var keysTopConstraint: NSLayoutConstraint?
     private var showingSuggestions = false
     private var popupView: KeyPopupView?
+    private var lastLaidOutWidth: CGFloat = 0
 
     var enableInputClicksWhenVisible: Bool { true }
 
@@ -65,8 +66,10 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         super.init(frame: frame)
         backgroundColor = KeyboardTheme.rootBackground
         setupPanel()
-        setupSuggestionBar()
         setupKeyRows()
+        // Suggestion strip is a sibling ABOVE the glass panel so emoji are not
+        // captured into UIVisualEffectView’s backdrop filter.
+        setupSuggestionBar()
         rebuildKeys()
     }
 
@@ -82,7 +85,13 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        updateHeightConstraint(animated: false)
+        let width = bounds.width
+        if width > 0, abs(width - lastLaidOutWidth) > 0.5 {
+            lastLaidOutWidth = width
+            rebuildKeys()
+        } else {
+            updateHeightConstraint(animated: false)
+        }
     }
 
     func attachHeightConstraint(to host: UIView) -> NSLayoutConstraint {
@@ -162,12 +171,13 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         panel.clipsToBounds = true
         panel.layer.cornerRadius = KeyboardTheme.panelCornerRadius
         panel.layer.cornerCurve = .continuous
-        // Floating glass: round the top; bottom softens into the system globe/mic strip.
         panel.layer.maskedCorners = [
             .layerMinXMinYCorner, .layerMaxXMinYCorner,
             .layerMinXMaxYCorner, .layerMaxXMaxYCorner,
         ]
         addSubview(panel)
+        // Pin to the view bottom (not safe area). The home-indicator safe inset
+        // was stealing vertical space and squashing keys via fillEqually.
         NSLayoutConstraint.activate([
             panel.leadingAnchor.constraint(
                 equalTo: leadingAnchor,
@@ -177,12 +187,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 equalTo: trailingAnchor,
                 constant: -KeyboardTheme.panelSideInset
             ),
-            panel.topAnchor.constraint(
-                equalTo: topAnchor,
-                constant: KeyboardTheme.panelTopInset
-            ),
+            panel.topAnchor.constraint(equalTo: topAnchor),
             panel.bottomAnchor.constraint(
-                equalTo: safeAreaLayoutGuide.bottomAnchor,
+                equalTo: bottomAnchor,
                 constant: -KeyboardTheme.panelBottomInset
             ),
         ])
@@ -196,13 +203,17 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             guard let self else { return }
             self.delegate?.keyboardView(self, didSelect: suggestion)
         }
-        panel.contentView.addSubview(suggestionBar)
+        // Sibling of the glass panel — drawn above it, never inside contentView.
+        addSubview(suggestionBar)
         let height = suggestionBar.heightAnchor.constraint(equalToConstant: 0)
         suggestionBarHeightConstraint = height
         NSLayoutConstraint.activate([
-            suggestionBar.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor),
-            suggestionBar.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor),
-            suggestionBar.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 4),
+            suggestionBar.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            suggestionBar.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            suggestionBar.topAnchor.constraint(
+                equalTo: panel.topAnchor,
+                constant: KeyboardTheme.panelTopInset
+            ),
             height,
         ])
     }
@@ -210,15 +221,15 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     private func setupKeyRows() {
         keyRowsStack.axis = .vertical
         keyRowsStack.alignment = .fill
-        keyRowsStack.distribution = .fillEqually
+        keyRowsStack.distribution = .fill
         keyRowsStack.spacing = KeyboardTheme.rowSpacingPortrait
         keyRowsStack.translatesAutoresizingMaskIntoConstraints = false
         panel.contentView.addSubview(keyRowsStack)
-        let topSpacing = keyRowsStack.topAnchor.constraint(
-            equalTo: suggestionBar.bottomAnchor,
-            constant: 0
+        let top = keyRowsStack.topAnchor.constraint(
+            equalTo: panel.contentView.topAnchor,
+            constant: KeyboardTheme.panelTopInset
         )
-        keysTopSpacingConstraint = topSpacing
+        keysTopConstraint = top
         NSLayoutConstraint.activate([
             keyRowsStack.leadingAnchor.constraint(
                 equalTo: panel.contentView.leadingAnchor,
@@ -228,12 +239,21 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 equalTo: panel.contentView.trailingAnchor,
                 constant: -KeyboardTheme.keysHorizontalInset
             ),
-            topSpacing,
+            top,
             keyRowsStack.bottomAnchor.constraint(
-                equalTo: panel.contentView.bottomAnchor,
-                constant: -8
+                lessThanOrEqualTo: panel.contentView.bottomAnchor,
+                constant: -4
             ),
         ])
+    }
+
+    private var keysTopInset: CGFloat {
+        if showingSuggestions {
+            return KeyboardTheme.panelTopInset
+                + KeyboardTheme.suggestionBarHeight
+                + KeyboardTheme.suggestionToKeysSpacing
+        }
+        return KeyboardTheme.panelTopInset
     }
 
     private func setSuggestionBarVisible(_ visible: Bool, animated: Bool) {
@@ -246,9 +266,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             self.suggestionBarHeightConstraint?.constant = visible
                 ? KeyboardTheme.suggestionBarHeight
                 : 0
-            self.keysTopSpacingConstraint?.constant = visible
-                ? KeyboardTheme.suggestionToKeysSpacing
-                : 0
+            self.keysTopConstraint?.constant = self.keysTopInset
             self.suggestionBar.alpha = visible ? 1 : 0
             self.updateHeightConstraint(animated: false)
             self.superview?.layoutIfNeeded()
@@ -273,6 +291,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             showingSuggestions: showingSuggestions
         )
         keyRowsStack.spacing = KeyboardTheme.rowSpacing(for: size)
+        keysTopConstraint?.constant = keysTopInset
         guard let heightConstraint else { return }
         guard abs(heightConstraint.constant - target) > 0.5 else { return }
         let apply = { heightConstraint.constant = target }
@@ -294,6 +313,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     private func rebuildKeys() {
         keyRowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         shiftButtons.removeAll()
+        let size = bounds.isEmpty ? CGSize(width: 390, height: 844) : bounds.size
+        keyRowsStack.spacing = KeyboardTheme.rowSpacing(for: size)
+        let keyHeight = KeyboardTheme.keyHeight(for: size)
         let rows = KeyboardLayout.rows(
             for: mode,
             showsNextKeyboard: showsNextKeyboard,
@@ -302,6 +324,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         for (rowIndex, row) in rows.enumerated() {
             let rowView = UIView()
             rowView.translatesAutoresizingMaskIntoConstraints = false
+            rowView.heightAnchor.constraint(equalToConstant: keyHeight).isActive = true
             var buttons: [KeyButton] = []
             for key in row {
                 let button = KeyButton(key: key, returnAppearance: returnAppearance)
@@ -316,46 +339,127 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 rowView.addSubview(button)
                 buttons.append(button)
             }
-            layout(buttons: buttons, in: rowView, rowIndex: rowIndex)
+            layout(buttons: buttons, in: rowView, rowIndex: rowIndex, inputWidth: size.width)
             keyRowsStack.addArrangedSubview(rowView)
         }
         applyShiftAppearance()
         updateHeightConstraint(animated: false)
     }
 
-    private func layout(buttons: [KeyButton], in rowView: UIView, rowIndex: Int) {
+    private func layout(
+        buttons: [KeyButton],
+        in rowView: UIView,
+        rowIndex: Int,
+        inputWidth: CGFloat
+    ) {
         let spacing = KeyboardTheme.keySpacing
-        let insetMultiplier: CGFloat = (mode == .letters && rowIndex == 1) ? 0.5 : 0
-        let letterButtons = buttons.filter {
-            if case .character = $0.key { return true }
+        let letterWidth = KeyboardLayoutMetrics.letterKeyWidth(inputWidth: inputWidth)
+        let midInset = (mode == .letters && rowIndex == 1)
+            ? KeyboardLayoutMetrics.midRowInset(inputWidth: inputWidth)
+            : 0
+        let shiftWidth = KeyboardLayoutMetrics.shiftKeyWidth(inputWidth: inputWidth)
+        let isControlRow = buttons.contains {
+            if case .space = $0.key { return true }
             return false
         }
-
-        let leadingGuide = UILayoutGuide()
-        let trailingGuide = UILayoutGuide()
-        rowView.addLayoutGuide(leadingGuide)
-        rowView.addLayoutGuide(trailingGuide)
-        leadingGuide.leadingAnchor.constraint(equalTo: rowView.leadingAnchor).isActive = true
-        trailingGuide.trailingAnchor.constraint(equalTo: rowView.trailingAnchor).isActive = true
-
-        if insetMultiplier > 0, let firstLetter = letterButtons.first {
-            leadingGuide.widthAnchor.constraint(
-                equalTo: firstLetter.widthAnchor,
-                multiplier: insetMultiplier,
-                constant: spacing * insetMultiplier
-            ).isActive = true
-            trailingGuide.widthAnchor.constraint(equalTo: leadingGuide.widthAnchor).isActive = true
-        } else {
-            leadingGuide.widthAnchor.constraint(equalToConstant: 0).isActive = true
-            trailingGuide.widthAnchor.constraint(equalToConstant: 0).isActive = true
+        let hasShiftOrDelete = buttons.contains {
+            switch $0.key {
+            case .shift, .backspace: return true
+            default: return false
+            }
         }
 
-        for (index, button) in buttons.enumerated() {
+        for button in buttons {
             button.translatesAutoresizingMaskIntoConstraints = false
             button.heightAnchor.constraint(equalTo: rowView.heightAnchor).isActive = true
             button.centerYAnchor.constraint(equalTo: rowView.centerYAnchor).isActive = true
+        }
+
+        if isControlRow {
+            let widths = KeyboardLayoutMetrics.bottomRowWidths(
+                inputWidth: inputWidth,
+                showsPeriod: showsPeriodKey,
+                showsNextKeyboard: showsNextKeyboard
+            )
+            for (index, button) in buttons.enumerated() {
+                if index == 0 {
+                    button.leadingAnchor.constraint(equalTo: rowView.leadingAnchor).isActive = true
+                } else {
+                    button.leadingAnchor.constraint(
+                        equalTo: buttons[index - 1].trailingAnchor,
+                        constant: spacing
+                    ).isActive = true
+                }
+                if index == buttons.count - 1 {
+                    button.trailingAnchor.constraint(equalTo: rowView.trailingAnchor).isActive = true
+                }
+                switch button.key {
+                case .mode:
+                    button.widthAnchor.constraint(equalToConstant: widths.mode).isActive = true
+                case .nextKeyboard:
+                    button.widthAnchor.constraint(
+                        equalToConstant: widths.nextKeyboard ?? widths.mode
+                    ).isActive = true
+                case .emoji:
+                    button.widthAnchor.constraint(equalToConstant: widths.emoji).isActive = true
+                case .space:
+                    button.widthAnchor.constraint(equalToConstant: widths.space).isActive = true
+                case .period:
+                    button.widthAnchor.constraint(
+                        equalToConstant: widths.period ?? spacing
+                    ).isActive = true
+                case .returnKey:
+                    button.widthAnchor.constraint(equalToConstant: widths.returnKey).isActive = true
+                default:
+                    break
+                }
+            }
+            return
+        }
+
+        if hasShiftOrDelete, let first = buttons.first, let last = buttons.last {
+            // Shift/delete (or 123/delete) take fixed end widths. Remaining width
+            // becomes the wider gutters native uses beside the letter cluster.
+            first.leadingAnchor.constraint(equalTo: rowView.leadingAnchor).isActive = true
+            last.trailingAnchor.constraint(equalTo: rowView.trailingAnchor).isActive = true
+            first.widthAnchor.constraint(equalToConstant: shiftWidth).isActive = true
+            last.widthAnchor.constraint(equalToConstant: shiftWidth).isActive = true
+
+            let letters = Array(buttons.dropFirst().dropLast())
+            let sideGap = UILayoutGuide()
+            let sideGapTrailing = UILayoutGuide()
+            rowView.addLayoutGuide(sideGap)
+            rowView.addLayoutGuide(sideGapTrailing)
+            sideGap.leadingAnchor.constraint(equalTo: first.trailingAnchor).isActive = true
+            sideGapTrailing.trailingAnchor.constraint(equalTo: last.leadingAnchor).isActive = true
+            sideGap.widthAnchor.constraint(equalTo: sideGapTrailing.widthAnchor).isActive = true
+            sideGap.widthAnchor.constraint(greaterThanOrEqualToConstant: spacing).isActive = true
+
+            for (index, button) in letters.enumerated() {
+                button.widthAnchor.constraint(equalToConstant: letterWidth).isActive = true
+                if index == 0 {
+                    button.leadingAnchor.constraint(equalTo: sideGap.trailingAnchor).isActive = true
+                } else {
+                    button.leadingAnchor.constraint(
+                        equalTo: letters[index - 1].trailingAnchor,
+                        constant: spacing
+                    ).isActive = true
+                }
+            }
+            if let lastLetter = letters.last {
+                lastLetter.trailingAnchor.constraint(
+                    equalTo: sideGapTrailing.leadingAnchor
+                ).isActive = true
+            }
+            return
+        }
+
+        for (index, button) in buttons.enumerated() {
             if index == 0 {
-                button.leadingAnchor.constraint(equalTo: leadingGuide.trailingAnchor).isActive = true
+                button.leadingAnchor.constraint(
+                    equalTo: rowView.leadingAnchor,
+                    constant: midInset
+                ).isActive = true
             } else {
                 button.leadingAnchor.constraint(
                     equalTo: buttons[index - 1].trailingAnchor,
@@ -363,56 +467,12 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 ).isActive = true
             }
             if index == buttons.count - 1 {
-                button.trailingAnchor.constraint(equalTo: trailingGuide.leadingAnchor).isActive = true
+                button.trailingAnchor.constraint(
+                    equalTo: rowView.trailingAnchor,
+                    constant: -midInset
+                ).isActive = true
             }
-        }
-
-        if let firstLetter = letterButtons.first {
-            for button in letterButtons.dropFirst() {
-                button.widthAnchor.constraint(equalTo: firstLetter.widthAnchor).isActive = true
-            }
-            for button in buttons {
-                switch button.key {
-                case .shift, .backspace:
-                    button.widthAnchor.constraint(
-                        equalTo: firstLetter.widthAnchor,
-                        multiplier: 1.35
-                    ).isActive = true
-                default:
-                    break
-                }
-            }
-        }
-
-        if letterButtons.isEmpty {
-            for button in buttons {
-                switch button.key {
-                case .space:
-                    button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-                default:
-                    button.setContentHuggingPriority(.required, for: .horizontal)
-                    button.setContentCompressionResistancePriority(.required, for: .horizontal)
-                }
-            }
-            if let modeButton = buttons.first(where: {
-                if case .mode = $0.key { return true }
-                return false
-            }) {
-                modeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-                for button in buttons {
-                    switch button.key {
-                    case .emoji, .nextKeyboard, .period:
-                        button.widthAnchor.constraint(equalTo: modeButton.widthAnchor).isActive = true
-                    case .returnKey:
-                        button.widthAnchor.constraint(
-                            equalTo: modeButton.widthAnchor,
-                            multiplier: 1.85
-                        ).isActive = true
-                    default:
-                        break
-                    }
-                }
-            }
+            button.widthAnchor.constraint(equalToConstant: letterWidth).isActive = true
         }
     }
 
@@ -563,6 +623,7 @@ final class SuggestionBarView: UIView {
 final class SuggestionCell: UIControl {
     let suggestion: KeyboardSuggestion
     private let label = UILabel()
+    private let imageView = UIImageView()
     private let isBestMatch: Bool
 
     init(suggestion: KeyboardSuggestion, isBestMatch: Bool) {
@@ -570,9 +631,13 @@ final class SuggestionCell: UIControl {
         self.isBestMatch = isBestMatch
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
+        // Don't clip emoji images — they are sized to fit. Clipping a UILabel
+        // glyph inside the glass panel was part of the old failure mode.
         clipsToBounds = true
         backgroundColor = isBestMatch ? KeyboardTheme.suggestionHighlight : .clear
         layer.cornerRadius = 8
+        // Opaque enough that the glass backdrop cannot re-filter our content.
+        isOpaque = false
 
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textAlignment = .center
@@ -580,27 +645,42 @@ final class SuggestionCell: UIControl {
         label.numberOfLines = 1
         label.lineBreakMode = .byTruncatingTail
         label.layer.shadowOpacity = 0
-        addSubview(label)
+
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.contentMode = .scaleAspectFit
+        imageView.setContentHuggingPriority(.required, for: .horizontal)
+        imageView.setContentHuggingPriority(.required, for: .vertical)
+
+        heightAnchor.constraint(equalToConstant: KeyboardTheme.suggestionBarHeight).isActive = true
 
         switch suggestion {
         case .emoji(let value, _):
-            label.text = value
-            label.font = UIFont.systemFont(ofSize: KeyboardTheme.emojiFontSize)
-            widthAnchor.constraint(equalToConstant: 52).isActive = true
+            // Pre-rasterize: UILabel emoji inside/near UIVisualEffectView was being
+            // composited into the backdrop blur (huge soft blobs, only a bottom sliver sharp).
+            imageView.image = KeyboardTheme.emojiImage(value)
+            addSubview(imageView)
+            widthAnchor.constraint(equalToConstant: KeyboardTheme.emojiCellWidth).isActive = true
+            NSLayoutConstraint.activate([
+                imageView.centerXAnchor.constraint(equalTo: centerXAnchor),
+                imageView.centerYAnchor.constraint(equalTo: centerYAnchor),
+                imageView.widthAnchor.constraint(equalToConstant: KeyboardTheme.emojiFontSize),
+                imageView.heightAnchor.constraint(equalToConstant: KeyboardTheme.emojiFontSize),
+            ])
+            accessibilityLabel = value
         case .snippet(let snippet, _):
             let keyword = snippet.keyword ?? snippet.name
             label.text = "\(keyword)  \(snippet.name)"
             label.font = UIFont.systemFont(ofSize: 15, weight: isBestMatch ? .semibold : .regular)
+            addSubview(label)
             widthAnchor.constraint(greaterThanOrEqualToConstant: 96).isActive = true
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+                label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+                label.topAnchor.constraint(equalTo: topAnchor),
+                label.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+            accessibilityLabel = label.text
         }
-
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightAnchor.constraint(equalToConstant: KeyboardTheme.suggestionBarHeight),
-        ])
-        accessibilityLabel = label.text
     }
 
     @available(*, unavailable)

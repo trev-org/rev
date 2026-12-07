@@ -205,7 +205,7 @@ final class KeyboardViewController: UIInputViewController {
                 constant: KeyboardTheme.panelTopInset
             ),
             panel.bottomAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.bottomAnchor,
+                equalTo: view.bottomAnchor,
                 constant: -KeyboardTheme.panelBottomInset
             ),
         ])

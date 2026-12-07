@@ -128,7 +128,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
             withReuseIdentifier: EmojiCell.reuseID,
             for: indexPath
         ) as! EmojiCell
-        cell.label.text = results[indexPath.item].rendered(tone: skinTone)
+        cell.setEmoji(results[indexPath.item].rendered(tone: skinTone))
         return cell
     }
 
@@ -150,21 +150,26 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
 
 private final class EmojiCell: UICollectionViewCell {
     static let reuseID = "EmojiCell"
-    let label = UILabel()
+    private let imageView = UIImageView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        label.font = .systemFont(ofSize: 28)
-        label.textAlignment = .center
-        label.layer.shadowOpacity = 0
-        contentView.addSubview(label)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.contentMode = .scaleAspectFit
+        contentView.addSubview(imageView)
         NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            imageView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            imageView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            imageView.widthAnchor.constraint(equalToConstant: 28),
+            imageView.heightAnchor.constraint(equalToConstant: 28),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    func setEmoji(_ value: String) {
+        imageView.image = KeyboardTheme.emojiImage(value, pointSize: 28)
+        accessibilityLabel = value
+    }
 }
