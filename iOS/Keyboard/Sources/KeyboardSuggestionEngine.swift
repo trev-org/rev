@@ -23,7 +23,7 @@ final class KeyboardSuggestionEngine {
     private var snippetsAreLocal = true
 
     init() {
-        let usageStore = UsageStore(fileURL: SharedContainer.usageFileURL())
+        let usageStore = UsageStore(storage: SharedContainer.makeUsageStorage())
         usage = usageStore
         let emojiStore = (try? EmojiStore.bundled()) ?? EmojiStore(emoji: [])
         emojiSearch = EmojiSearch(store: emojiStore, usage: usageStore)
@@ -110,12 +110,11 @@ final class KeyboardSuggestionEngine {
     }
 
     private static func makeSnippetStore(snippetsAreLocal: inout Bool) -> SnippetStore {
-        // Prefer App Group snippets written by the container app (readable without Full Access).
-        // Without Full Access the keyboard cannot write the group, so seeding and use-counts
-        // stay in the extension-local container when the shared file is empty or unavailable.
-        if let group = SharedContainer.appGroupURL() {
-            let sharedURL = group.appendingPathComponent("snippets.json")
-            let shared = SnippetStore(storage: JSONFileSnippetStorage(fileURL: sharedURL))
+        // Prefer App Group snippets written by the container app when the group is usable.
+        // Free personal teams often cannot provision App Groups; SharedContainer then returns
+        // UserDefaults-backed storage and we seed locally.
+        if SharedContainer.isUsingAppGroup {
+            let shared = SnippetStore(storage: SharedContainer.makeSnippetStorage())
             if shared.count > 0 {
                 snippetsAreLocal = false
                 return shared
@@ -123,9 +122,7 @@ final class KeyboardSuggestionEngine {
         }
 
         snippetsAreLocal = true
-        let localURL = SharedContainer.localApplicationSupportDirectory()
-            .appendingPathComponent("snippets.json")
-        let local = SnippetStore(storage: JSONFileSnippetStorage(fileURL: localURL))
+        let local = SnippetStore(storage: SharedContainer.makeSnippetStorage())
         _ = SnippetDefaults.seedIfNeeded(store: local)
         return local
     }

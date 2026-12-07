@@ -12,9 +12,8 @@ final class IOSSnippetController: ObservableObject {
     private let store: SnippetStore
 
     init() {
-        let fileURL = SharedContainer.snippetsFileURL()
         usingAppGroup = SharedContainer.isUsingAppGroup
-        store = SnippetStore(storage: JSONFileSnippetStorage(fileURL: fileURL))
+        store = SnippetStore(storage: SharedContainer.makeSnippetStorage())
         _ = SnippetDefaults.seedIfNeeded(store: store)
         refresh()
     }

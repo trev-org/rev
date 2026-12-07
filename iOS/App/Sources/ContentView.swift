@@ -82,7 +82,7 @@ struct ContentView: View {
         if snippets.usingAppGroup {
             return "Snippets are stored in the App Group and read by the Rev keyboard (no Full Access required)."
         }
-        return "App Group container unavailable on this install — snippets stay in this app. The keyboard keeps its own copy of the built-in defaults. Enable the App Groups capability for both targets in Xcode (free personal teams support it) so edits sync."
+        return "App Group unavailable (common on a free personal team) — this app and the keyboard each use UserDefaults for snippets. Edits here won’t sync to the keyboard until App Groups can be provisioned."
     }
 
     private func save(_ draft: SnippetDraft) {
@@ -121,7 +121,7 @@ struct SetupInstructionsView: View {
                 .foregroundStyle(.secondary)
 
             if !usingAppGroup {
-                Text("Tip: In Xcode, add the App Groups capability (`group.com.trevorgerald.rev`) to both Rev iOS and Rev Keyboard so the snippet editor and keyboard share data.")
+                Text("App Group isn’t active on this install. The repo keeps `group.com.trevorgerald.rev` entitlements for when a paid team can provision them; until then both targets fall back to UserDefaults.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

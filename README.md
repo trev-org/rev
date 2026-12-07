@@ -68,9 +68,11 @@ history and no iCloud/network sync. Full Access is **not** required.
 4. For targets **ReviOS** and **RevKeyboard**, open Signing & Capabilities:
    - Team: your personal team
    - Leave bundle IDs as `com.trevorgerald.rev.ios` and `com.trevorgerald.rev.ios.keyboard`
-   - Confirm **App Groups** includes `group.com.trevorgerald.rev` on both (free personal teams
-     support App Groups; if Xcode cannot provision the group, the keyboard still works with its
-     own local snippets/frecency — the app UI explains this)
+   - The repo includes App Group entitlements (`group.com.trevorgerald.rev`). Free personal
+     teams often cannot provision that group — if Xcode errors on it, remove the group from
+     both targets’ entitlements in your local checkout only (don’t commit that). The code
+     falls back to `UserDefaults.standard` for snippets and emoji frecency, so the keyboard
+     still works; the app and keyboard just won’t share snippet edits until App Groups work
 5. Run (⌘R). On the phone, if asked, **Trust** the developer profile under
    Settings → General → VPN & Device Management.
 6. Enable the keyboard: **Settings → General → Keyboard → Keyboards → Add New Keyboard… → Rev**.
