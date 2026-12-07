@@ -51,6 +51,13 @@ func XCTAssertGreaterThan<T: Comparable>(_ a: @autoclosure () throws -> T, _ b: 
     if !(x > y) { Issue.record("XCTAssertGreaterThan failed: (\(x)) <= (\(y)) \(message())", sourceLocation: sourceLocation) }
 }
 
+func XCTAssertLessThan<T: Comparable>(_ a: @autoclosure () throws -> T, _ b: @autoclosure () throws -> T,
+                                      _ message: @autoclosure () -> String = "",
+                                      sourceLocation: SourceLocation = #_sourceLocation) rethrows {
+    let x = try a(), y = try b()
+    if !(x < y) { Issue.record("XCTAssertLessThan failed: (\(x)) >= (\(y)) \(message())", sourceLocation: sourceLocation) }
+}
+
 func XCTAssertLessThanOrEqual<T: Comparable>(_ a: @autoclosure () throws -> T, _ b: @autoclosure () throws -> T,
                                              _ message: @autoclosure () -> String = "",
                                              sourceLocation: SourceLocation = #_sourceLocation) rethrows {

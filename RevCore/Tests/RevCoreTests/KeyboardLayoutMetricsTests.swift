@@ -1,49 +1,50 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RevCore
 
-final class KeyboardLayoutMetricsTests: XCTestCase {
-    func testPortraitReferenceMatchesNativeIPhone14Measurements() {
+@Suite struct KeyboardLayoutMetricsTests {
+    @Test func portraitReferenceMatchesNativeIPhone14Measurements() {
         let width = KeyboardLayoutMetrics.referenceWidth
-        XCTAssertEqual(width, 390)
+        XCTAssertEqual(width, 390 as CGFloat)
 
-        XCTAssertEqual(KeyboardLayoutMetrics.keyHeightPortrait, 43)
-        XCTAssertEqual(KeyboardLayoutMetrics.rowSpacingPortrait, 11)
-        XCTAssertEqual(KeyboardLayoutMetrics.keySpacing, 6.5)
-        XCTAssertEqual(KeyboardLayoutMetrics.panelSideInset, 3)
-        XCTAssertEqual(KeyboardLayoutMetrics.keysHorizontalInset, 4)
-        XCTAssertEqual(KeyboardLayoutMetrics.panelCornerRadius, 24)
-        XCTAssertEqual(KeyboardLayoutMetrics.emojiGlyphSize, 28)
+        XCTAssertEqual(KeyboardLayoutMetrics.keyHeightPortrait, 43 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.rowSpacingPortrait, 11 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.keySpacing, 6.5 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.panelSideInset, 3 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.keysHorizontalInset, 4 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.panelCornerRadius, 24 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.emojiGlyphSize, 28 as CGFloat)
 
         let letter = KeyboardLayoutMetrics.letterKeyWidth(inputWidth: width)
-        XCTAssertEqual(letter, 31.75, accuracy: 0.01)
+        XCTAssertEqual(letter, 31.75 as CGFloat, accuracy: 0.01)
 
         let mid = KeyboardLayoutMetrics.midRowInset(inputWidth: width)
         XCTAssertEqual(mid, (letter + 6.5) / 2, accuracy: 0.01)
 
-        XCTAssertEqual(KeyboardLayoutMetrics.keysStackHeightPortrait, 205)
-        XCTAssertEqual(KeyboardLayoutMetrics.baseKeyboardHeight(isLandscape: false), 223)
+        XCTAssertEqual(KeyboardLayoutMetrics.keysStackHeightPortrait, 205 as CGFloat)
+        XCTAssertEqual(KeyboardLayoutMetrics.baseKeyboardHeight(isLandscape: false), 223 as CGFloat)
         XCTAssertEqual(
             KeyboardLayoutMetrics.keyboardHeight(isLandscape: false, showingSuggestions: true),
-            271
+            271 as CGFloat
         )
     }
 
-    func testBottomRowGivesWideSpaceBarLikeNative() {
+    @Test func bottomRowGivesWideSpaceBarLikeNative() {
         let widths = KeyboardLayoutMetrics.bottomRowWidths(
             inputWidth: 390,
             showsPeriod: true,
             showsNextKeyboard: false
         )
-        XCTAssertEqual(widths.mode, 42, accuracy: 0.01)
-        XCTAssertEqual(widths.emoji, 42, accuracy: 0.01)
-        XCTAssertEqual(widths.period ?? -1, 32, accuracy: 0.01)
-        XCTAssertEqual(widths.returnKey, 61, accuracy: 0.01)
+        XCTAssertEqual(widths.mode, 42 as CGFloat, accuracy: 0.01)
+        XCTAssertEqual(widths.emoji, 42 as CGFloat, accuracy: 0.01)
+        XCTAssertEqual(widths.period ?? -1, 32 as CGFloat, accuracy: 0.01)
+        XCTAssertEqual(widths.returnKey, 61 as CGFloat, accuracy: 0.01)
         // Native space ≈ 176pt at 390-wide; our 6.5pt gutters yield ~173.
-        XCTAssertEqual(widths.space, 173, accuracy: 0.5)
+        XCTAssertEqual(widths.space, 173 as CGFloat, accuracy: 0.5)
         XCTAssertGreaterThan(widths.space, widths.returnKey * 2)
     }
 
-    func testBottomRowScalesWithWidth() {
+    @Test func bottomRowScalesWithWidth() {
         let narrow = KeyboardLayoutMetrics.bottomRowWidths(
             inputWidth: 320,
             showsPeriod: true,
@@ -58,10 +59,10 @@ final class KeyboardLayoutMetricsTests: XCTestCase {
         XCTAssertLessThan(narrow.returnKey, wide.returnKey)
     }
 
-    func testShiftKeyWiderThanLetter() {
+    @Test func shiftKeyWiderThanLetter() {
         let letter = KeyboardLayoutMetrics.letterKeyWidth(inputWidth: 390)
         let shift = KeyboardLayoutMetrics.shiftKeyWidth(inputWidth: 390)
-        XCTAssertEqual(shift, 44, accuracy: 0.01)
+        XCTAssertEqual(shift, 44 as CGFloat, accuracy: 0.01)
         XCTAssertGreaterThan(shift, letter)
     }
 }
