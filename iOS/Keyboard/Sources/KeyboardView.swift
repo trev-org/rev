@@ -29,7 +29,7 @@ protocol KeyboardViewDelegate: AnyObject {
     func keyboardView(_ view: KeyboardView, didSelect suggestion: KeyboardSuggestion)
 }
 
-final class KeyboardView: UIView {
+final class KeyboardView: UIView, UIInputViewAudioFeedback {
     weak var delegate: KeyboardViewDelegate?
 
     private let suggestionBar = SuggestionBarView()
@@ -41,6 +41,9 @@ final class KeyboardView: UIView {
     private var lastShiftTap: TimeInterval = 0
     private var heightConstraint: NSLayoutConstraint?
     private var popupView: KeyPopupView?
+
+    /// Enables `UIDevice.playInputClick()` while this keyboard is visible.
+    var enableInputClicksWhenVisible: Bool { true }
 
     override init(frame: CGRect) {
         super.init(frame: frame)

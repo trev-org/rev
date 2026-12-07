@@ -7,8 +7,6 @@ final class KeyboardViewController: UIInputViewController {
     private var insertedSpacePendingPeriod = false
     private let impactFeedback = UIImpactFeedbackGenerator(style: .light)
 
-    override var enableInputClicksWhenVisible: Bool { true }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = KeyboardTheme.keyboardBackground
@@ -16,6 +14,7 @@ final class KeyboardViewController: UIInputViewController {
         let keyboard = KeyboardView(frame: .zero)
         keyboard.translatesAutoresizingMaskIntoConstraints = false
         keyboard.delegate = self
+        // Key click audio is gated by UIInputViewAudioFeedback on the keyboard view.
         view.addSubview(keyboard)
         _ = keyboard.attachHeightConstraint(to: view)
         NSLayoutConstraint.activate([
