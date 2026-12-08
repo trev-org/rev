@@ -6,7 +6,7 @@ import Foundation
 import RevCore
 
 @MainActor
-final class KeepAwakeController: ObservableObject {
+final class KeepAwakeController: ObservableObject, KeepAwakePanelStateProviding {
     static let shared = KeepAwakeController()
 
     @Published private(set) var activeSession: KeepAwakeActiveSession?

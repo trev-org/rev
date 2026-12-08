@@ -21,6 +21,17 @@ struct KeepAwakePanelOption: Identifiable, Equatable {
 }
 
 @MainActor
+protocol KeepAwakePanelStateProviding {
+    var isActive: Bool { get }
+    var statusSummary: String? { get }
+    var shortcutDisplay: String? { get }
+    var activeUntilLabel: String? { get }
+    var isIndefiniteActive: Bool { get }
+    var isUntilActive: Bool { get }
+    func isPresetActive(_ preset: KeepAwakeDurationPreset) -> Bool
+}
+
+@MainActor
 final class KeepAwakePanelModel: ObservableObject {
     @Published var query = "" {
         didSet { if query != oldValue { refresh(selectingFirst: true) } }
@@ -34,14 +45,14 @@ final class KeepAwakePanelModel: ObservableObject {
         options.indices.contains(selection) ? options[selection] : nil
     }
 
-    func reset(from controller: KeepAwakeController, allowDisplaySleep: Bool) {
+    func reset(from controller: KeepAwakePanelStateProviding, allowDisplaySleep: Bool) {
         query = ""
         selection = 0
         reload(from: controller, allowDisplaySleep: allowDisplaySleep, selectingFirst: true)
     }
 
     func reload(
-        from controller: KeepAwakeController,
+        from controller: KeepAwakePanelStateProviding,
         allowDisplaySleep: Bool,
         selectingFirst: Bool = false
     ) {
