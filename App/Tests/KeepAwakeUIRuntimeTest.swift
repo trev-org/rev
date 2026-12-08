@@ -184,11 +184,11 @@ struct KeepAwakeUIRuntimeTest {
             if let textField = element as? NSTextField, textField.stringValue == target {
                 total += 1
             } else if let a11y = element as? NSAccessibilityProtocol {
-                if let value = a11y.accessibilityValue?() as? String, value == target {
+                if let value = a11y.accessibilityValue() as? String, value == target {
                     total += 1
-                } else if let title = a11y.accessibilityTitle?(), title == target {
+                } else if let title = a11y.accessibilityTitle(), title == target {
                     total += 1
-                } else if let label = a11y.accessibilityLabel?(), label == target {
+                } else if let label = a11y.accessibilityLabel(), label == target {
                     total += 1
                 }
             }
@@ -199,7 +199,7 @@ struct KeepAwakeUIRuntimeTest {
                 }
             }
             if let a11y = element as? NSAccessibilityProtocol,
-               let children = a11y.accessibilityChildren?() {
+               let children = a11y.accessibilityChildren() {
                 for child in children {
                     inspectAccessibility(child as AnyObject)
                 }
