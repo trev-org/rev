@@ -15,8 +15,8 @@ preview and insert one at the original cursor.
 Press **⌥Space** anywhere to open **Tools**, a searchable launcher for Clipboard History, Snippets,
 Emoji Picker and Keep Awake. Backspace on an empty search returns to the Tools list.
 
-The menu bar also includes **Keep Awake**, an Amphetamine-style sleep-prevention mode powered by
-standard macOS IOKit assertions (no root, no `pmset`, no helper tools).
+**Keep Awake** keeps your Mac awake using standard macOS IOKit power assertions (no root, no
+`pmset`, no helper tools), available from the menu bar, **Tools**, or an optional global shortcut.
 
 Status: **early prototype, in daily use.** The app builds and runs on macOS 14+ (Apple silicon)
 with Xcode or Command Line Tools only, and the core logic is unit-tested in CI. See
@@ -35,7 +35,7 @@ project.yml                  XcodeGen spec (the .xcodeproj is generated, not com
 Config/Signing.xcconfig      signing defaults; put your team in Config/Signing.local.xcconfig
 App/Sources/                 the macOS app (AppKit / SwiftUI / ApplicationServices / CoreGraphics)
 App/Resources/               Info.plist (LSUIElement), entitlements (no sandbox)
-RevCore/                     portable Swift package: emoji, clipboard, snippet and Tools models/search/persistence + tests
+RevCore/                     portable Swift package: emoji, clipboard, snippet, Tools and Keep Awake models/logic + tests
 scripts/make-dmg.sh          builds dist/Rev-<version>.dmg
 packaging/                   DMG background art, icon generator, previews
 scripts/gen-emoji.mjs        regenerates RevCore/.../Resources/emoji.json from emojibase-data
@@ -166,7 +166,10 @@ emoji). Use menu bar → **Clear Emoji History** to reset them.
 
 Snippet settings independently enable keyword expansion, require a word boundary by default, and
 exclude selected apps by bundle ID. Clipboard settings control capture, retention (1 day, 7 days
-by default, 30 days, 3 months or unlimited), and excluded source apps.
+by default, 30 days, 3 months or unlimited), and excluded source apps. Keep Awake settings control
+**Allow display to sleep**, restarting the last session at launch, ending a session below a
+battery threshold while unplugged (20% by default), and an optional global shortcut to toggle Keep
+Awake indefinitely.
 
 ## Tools launcher
 Press **⌥Space** to open Tools. Settings can record another modified key, switch to a
@@ -182,31 +185,39 @@ Tools is a searchable registry designed for more entries later. It currently con
   field where Tools was invoked.
 - **Snippets:** opens snippet search while preserving the app and focused field where Tools was
   invoked.
-- **Keep Awake:** opens keyboard-driven Keep Awake controls (turn off, start indefinitely,
-  durations, Until…, and Allow display to sleep).
+- **Keep Awake:** opens keyboard-driven controls to turn off an active session, start indefinitely
+  or for a preset duration, pick an **Until…** time, and toggle **Allow display to sleep**.
 
 Inside a tool opened from Tools, Backspace on an empty search field returns to the Tools list with
 the originating tool still selected. A nonempty search receives Backspace normally. Direct entry
 points such as `:cl`, `:sn`, or the menu bar do not add this launcher-only back path.
 
 ## Keep Awake
-Menu bar → **Keep Awake** prevents your Mac from sleeping without touching `pmset`, helper daemons
-or root privileges:
+Menu bar → **Keep Awake** keeps your Mac awake using standard macOS IOKit power assertions
+(`IOPMAssertionCreateWithName`), without `pmset`, helper daemons or root privileges:
 
-- **Durations:** Off, Indefinitely, 15 min, 30 min, 1 hour, 2 hours, 5 hours and **Until…** (pick a
-  target clock time; times earlier than now roll over to tomorrow). While active, the menu shows
-  remaining time (for example, `Awake · 42 min left`) and the menu bar lightning bolt switches to a
-  filled badge variant.
+- **Menu bar durations:** **Off**, **Indefinitely**, **15 min**, **30 min**, **1 hour**,
+  **2 hours**, **5 hours** and **Until…** (opens a time picker; times earlier than now roll over to
+  tomorrow).
 - **Display sleep:** **Allow display to sleep** is off by default (both display and system stay
   awake via `PreventUserIdleDisplaySleep`). Turning it on switches to `PreventUserIdleSystemSleep`
   so the system stays awake while the screen can turn off.
-- **Reliable release:** power assertions are released on Off, expiry, low-battery cutoff, normal
-  quit/logout and automatically by macOS `powerd` if Rev crashes or is force-quit.
-- **Optional Settings:** end the session automatically when battery drops below a chosen percentage
-  while unplugged (off by default), restart the last session at launch (off by default), and enable
-  a global shortcut to toggle Keep Awake indefinitely (off by default).
-- **Limitation (clamshell mode):** closed-lid sleep prevention without an external display is not
-  attempted, as overriding macOS clamshell sleep requires root privileges.
+- **Status and active icon:** while active, a top-level status line in the menu shows the current
+  session (for example, `Awake · 42 min left` or `Awake · Indefinitely`, plus
+  `· Display may sleep` when display sleep is allowed) and the menu bar lightning bolt switches to
+  a filled-badge icon.
+- **Tools entry:** press **⌥Space** and choose **Keep Awake** for keyboard-driven access to the
+  same controls (Backspace on an empty search returns to Tools).
+- **Settings:** optionally restart the last session at launch (off by default; skips expired
+  **Until…** targets), end the session automatically when battery drops below a chosen percentage
+  while unplugged (off by default; 20% default, configurable from 5% to 95%), and enable a global
+  shortcut to toggle Keep Awake indefinitely (off by default; shown beside **Indefinitely** in the
+  menu when enabled).
+- **Reliable release:** power assertions are released on Off, timer expiry, low-battery cutoff,
+  normal quit/logout and automatically by macOS `powerd` if Rev crashes or is force-quit.
+- **Limitations:** closed-lid (clamshell) sleep prevention without an external display is not
+  supported—overriding macOS clamshell sleep requires root privileges, so closing a MacBook lid
+  without an external display still allows the Mac to sleep.
 
 ## Snippets
 - **Open and manage:** type `:sn` or `:snippet` in the normal inline picker, choose **Snippets**
@@ -317,6 +328,10 @@ Pinned to `emojibase-data` 18.0.0 in `scripts/package.json`.
   Index/blob writes run on a background serial queue and flush when the app terminates. Choosing
   a history item restores the previous app, writes the item to NSPasteboard and synthesizes ⌘V
   using the existing Accessibility permission.
+- Keep Awake acquires standard user-space `IOKit.pwr_mgt` assertions
+  (`kIOPMAssertionTypePreventUserIdleDisplaySleep` or `kIOPMAssertionTypePreventUserIdleSystemSleep`),
+  checks internal battery state via `IOKit.ps` while a low-battery cutoff is enabled, and shares
+  multi-hotkey Carbon dispatch with the Tools shortcut.
 
 ## Credits
 Emoji data from emojibase-data (MIT, © Miles Johnson). Shortcodes from emojibase's iamcal and
