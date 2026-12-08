@@ -19,7 +19,8 @@ final class AppController: ObservableObject {
     private let settings = AppSettings.shared
     private lazy var settingsWindow = SettingsWindowController(
         settings: settings,
-        tools: ToolsController.shared
+        tools: ToolsController.shared,
+        keepAwake: KeepAwakeController.shared
     )
     private let permissions = PermissionManager()
     private let onboarding = OnboardingWindowController()
@@ -210,7 +211,8 @@ final class AppController: ObservableObject {
 
         if ClipboardHistoryController.shared.isShowing
             || ToolsController.shared.isShowing
-            || SnippetController.shared.isCapturingKeyboard {
+            || SnippetController.shared.isCapturingKeyboard
+            || KeepAwakeController.shared.isCapturingKeyboard {
             resetTracking()
             return false
         }

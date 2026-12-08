@@ -3,9 +3,9 @@ import AppKit
 import Carbon.HIToolbox
 import RevCore
 
-private let toolsHotKeySignature: OSType = 0x5256544C // "RVTL"
+private let revHotKeySignature: OSType = 0x5256544C // "RVTL"
 
-private func toolsHotKeyEventHandler(
+private func revHotKeyEventHandler(
     _ nextHandler: EventHandlerCallRef?,
     _ event: EventRef?,
     _ userData: UnsafeMutableRawPointer?
@@ -22,12 +22,13 @@ private func toolsHotKeyEventHandler(
         &identifier
     )
     guard status == noErr else { return status }
-    guard identifier.signature == toolsHotKeySignature, identifier.id == 1 else {
+    guard identifier.signature == revHotKeySignature else {
         return OSStatus(eventNotHandledErr)
     }
+    let hotKeyID = identifier.id
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            GlobalHotKey.invokeActiveHandler()
+            GlobalHotKey.invokeHandler(for: hotKeyID)
         }
     }
     return noErr
@@ -136,32 +137,33 @@ struct GlobalHotKeyConfiguration {
 
 @MainActor
 final class GlobalHotKey {
-    fileprivate static weak var active: GlobalHotKey?
+    private final class WeakBox {
+        weak var value: GlobalHotKey?
+        init(_ value: GlobalHotKey) { self.value = value }
+    }
+
+    private struct ChordKey: Equatable {
+        let keyCode: UInt32
+        let carbonModifiers: UInt32
+    }
+
+    private static var sharedEventHandler: EventHandlerRef?
+    private static var nextID: UInt32 = 1
+    private static var registered: [UInt32: WeakBox] = [:]
+
+    private let id: UInt32
     private var hotKey: EventHotKeyRef?
-    private var eventHandler: EventHandlerRef?
-    private var handlerInstalled = false
+    private var registeredChord: ChordKey?
     private var action: (@MainActor () -> Void)?
 
     init() {
-        Self.active = self
-        var eventType = EventTypeSpec(
-            eventClass: OSType(kEventClassKeyboard),
-            eventKind: UInt32(kEventHotKeyPressed)
-        )
-        let status = InstallEventHandler(
-            GetApplicationEventTarget(),
-            toolsHotKeyEventHandler,
-            1,
-            &eventType,
-            nil,
-            &eventHandler
-        )
-        handlerInstalled = status == noErr && eventHandler != nil
+        id = Self.nextID
+        Self.nextID &+= 1
+        _ = Self.ensureEventHandlerInstalled()
     }
 
     deinit {
         if let hotKey { UnregisterEventHotKey(hotKey) }
-        if let eventHandler { RemoveEventHandler(eventHandler) }
     }
 
     @discardableResult
@@ -170,12 +172,19 @@ final class GlobalHotKey {
         let safeModifiers = GlobalHotKeyConfiguration.command
             | GlobalHotKeyConfiguration.option
             | GlobalHotKeyConfiguration.control
-        guard handlerInstalled,
+        guard Self.ensureEventHandlerInstalled(),
               configuration.modifiers & safeModifiers != 0,
               let keyCode = configuration.keyCode else { return false }
-        self.action = action
+
+        let chord = ChordKey(keyCode: keyCode, carbonModifiers: configuration.carbonModifiers)
+        let conflictsInProcess = Self.registered.values.contains { box in
+            guard let existing = box.value, existing.id != id else { return false }
+            return existing.registeredChord == chord
+        }
+        guard !conflictsInProcess else { return false }
+
         var reference: EventHotKeyRef?
-        let identifier = EventHotKeyID(signature: toolsHotKeySignature, id: 1)
+        let identifier = EventHotKeyID(signature: revHotKeySignature, id: id)
         let status = RegisterEventHotKey(
             keyCode,
             configuration.carbonModifiers,
@@ -184,18 +193,46 @@ final class GlobalHotKey {
             0,
             &reference
         )
-        hotKey = status == noErr ? reference : nil
-        return status == noErr
+        guard status == noErr, let reference else {
+            return false
+        }
+        hotKey = reference
+        registeredChord = chord
+        self.action = action
+        Self.registered[id] = WeakBox(self)
+        return true
     }
 
     func unregister() {
         if let hotKey { UnregisterEventHotKey(hotKey) }
         hotKey = nil
+        registeredChord = nil
         action = nil
+        Self.registered.removeValue(forKey: id)
     }
 
-    fileprivate static func invokeActiveHandler() {
-        active?.action?()
+    private static func ensureEventHandlerInstalled() -> Bool {
+        if sharedEventHandler != nil { return true }
+        var eventType = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+        var handler: EventHandlerRef?
+        let status = InstallEventHandler(
+            GetApplicationEventTarget(),
+            revHotKeyEventHandler,
+            1,
+            &eventType,
+            nil,
+            &handler
+        )
+        guard status == noErr, let handler else { return false }
+        sharedEventHandler = handler
+        return true
+    }
+
+    fileprivate static func invokeHandler(for id: UInt32) {
+        registered[id]?.value?.action?()
     }
 }
 #endif

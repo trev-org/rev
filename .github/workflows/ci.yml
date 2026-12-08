@@ -26,23 +26,29 @@ jobs:
           ARCHS="$(uname -m)" scripts/build-app.sh
           SWIFTPM_APP_PATH="$PWD/build/Rev.app"
           ICON_PATH="$SWIFTPM_APP_PATH/Contents/Resources/MenuBarIconTemplate.svg"
+          ACTIVE_ICON_PATH="$SWIFTPM_APP_PATH/Contents/Resources/MenuBarIconActiveTemplate.svg"
           test -s "$ICON_PATH"
+          test -s "$ACTIVE_ICON_PATH"
           python3 - <<'PY'
           import json
           import xml.etree.ElementTree as ET
-          properties = json.load(open(
-              "App/Resources/Assets.xcassets/MenuBarIcon.imageset/Contents.json"
-          ))["properties"]
-          assert properties["preserves-vector-representation"] is True
-          assert properties["template-rendering-intent"] == "template"
-          root = ET.parse(
-              "App/Resources/Assets.xcassets/MenuBarIcon.imageset/menubar-icon.svg"
-          ).getroot()
-          children = list(root)
-          assert root.attrib["fill"] == "none"
-          assert len(children) == 1
-          assert children[0].tag.endswith("path")
-          assert children[0].attrib["fill"] == "black"
+          for imageset, svg_name in [
+              ("MenuBarIcon.imageset", "menubar-icon.svg"),
+              ("MenuBarIconActive.imageset", "menubar-icon-active.svg"),
+          ]:
+              properties = json.load(open(
+                  f"App/Resources/Assets.xcassets/{imageset}/Contents.json"
+              ))["properties"]
+              assert properties["preserves-vector-representation"] is True
+              assert properties["template-rendering-intent"] == "template"
+              root = ET.parse(
+                  f"App/Resources/Assets.xcassets/{imageset}/{svg_name}"
+              ).getroot()
+              children = list(root)
+              assert root.attrib["fill"] == "none"
+              assert len(children) == 1
+              assert children[0].tag.endswith("path")
+              assert children[0].attrib["fill"] == "black"
           PY
           xcrun swiftc -swift-version 6 App/Sources/MenuBarIcon.swift \
             App/Tests/MenuBarIconRuntimeTest.swift \
@@ -53,6 +59,26 @@ jobs:
             App/Tests/SourceApplicationIconProviderRuntimeTest.swift \
             -o "$RUNNER_TEMP/SourceApplicationIconProviderRuntimeTest"
           "$RUNNER_TEMP/SourceApplicationIconProviderRuntimeTest"
+          mkdir -p "$RUNNER_TEMP/keep-awake-ui-renders"
+          xcrun swiftc -emit-module -emit-library -module-name RevCore \
+            -emit-module-path "$RUNNER_TEMP/RevCore.swiftmodule" \
+            RevCore/Sources/RevCore/KeepAwake.swift \
+            -o "$RUNNER_TEMP/libRevCore.dylib"
+          xcrun swiftc -swift-version 5 \
+            -I "$RUNNER_TEMP" -L "$RUNNER_TEMP" -lRevCore \
+            -Xlinker -rpath -Xlinker "$RUNNER_TEMP" \
+            App/Sources/KeepAwakePanel.swift \
+            App/Sources/KeepAwakeUntilWindow.swift \
+            App/Tests/KeepAwakeUIRuntimeTest.swift \
+            -o "$RUNNER_TEMP/KeepAwakeUIRuntimeTest"
+          ASSERT_LAYOUT=1 RENDER_OUT_DIR="$RUNNER_TEMP/keep-awake-ui-renders" \
+            "$RUNNER_TEMP/KeepAwakeUIRuntimeTest"
+      - name: Upload Keep Awake UI renders
+        uses: actions/upload-artifact@v4
+        with:
+          name: keep-awake-ui-renders
+          path: ${{ runner.temp }}/keep-awake-ui-renders/*.png
+          if-no-files-found: error
       - name: Unit tests (RevCore)
         working-directory: RevCore
         run: swift test

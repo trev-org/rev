@@ -88,6 +88,7 @@ final class StandaloneEmojiModel: ObservableObject {
 
 struct ToolLauncherView: View {
     @ObservedObject var model: ToolLauncherModel
+    @ObservedObject var keepAwake: KeepAwakeController
     let onOpen: @MainActor () -> Void
 
     var body: some View {
@@ -110,6 +111,13 @@ struct ToolLauncherView: View {
                             Text(tool.name)
                                 .font(.system(size: 13, weight: index == model.selection ? .semibold : .regular))
                             Spacer()
+                            if tool.id == "keep-awake", let status = keepAwake.statusSummary {
+                                Text(status)
+                                    .font(.caption)
+                                    .foregroundStyle(
+                                        index == model.selection ? Color.white.opacity(0.85) : Color.secondary
+                                    )
+                            }
                         }
                         .foregroundStyle(index == model.selection ? Color.white : Color.primary)
                         .padding(.horizontal, 10)

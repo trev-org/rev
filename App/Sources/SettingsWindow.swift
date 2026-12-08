@@ -8,10 +8,11 @@ import SwiftUI
 /// must be retained and the app explicitly activated each time Settings is requested.
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
-    init(settings: AppSettings, tools: ToolsController) {
+    init(settings: AppSettings, tools: ToolsController, keepAwake: KeepAwakeController) {
         let rootView = SettingsView()
             .environmentObject(settings)
             .environmentObject(tools)
+            .environmentObject(keepAwake)
         let settingsWindow = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 500, height: 780),
             styleMask: [.titled, .closable, .miniaturizable],

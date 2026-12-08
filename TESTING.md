@@ -5,6 +5,7 @@
   frecency, picker-command matching, modifier-chord detection, tool-registry filtering, launcher
   back-navigation policy, clipboard classification/privacy/search/dedup/pruning, index/blob
   persistence, snippet keyword matching/word boundaries/placeholders/search/import/persistence,
+  Keep Awake durations/until-time/expiry/display-sleep swap/battery cutoff/launch restoration/release,
   legacy data/defaults migration, and bundled emoji JSON integrity. Runs on macOS and Linux with
   a Swift 6 toolchain (the targets use Swift 5 language mode).
 - CI (`.github/workflows/ci.yml`, macos-15 runner): `xcodegen generate`, `xcodebuild build`
@@ -29,10 +30,32 @@ Run from Xcode (Debug logs the caret source per app in Console: filter on `rev`)
 - [ ] Build through Xcode and verify the menu bar shows the 18pt Rev lightning bolt, not the old
   smiley. Check light mode, dark mode and the highlighted/pressed menu state; macOS should tint it.
 - [ ] Build with `scripts/build-app.sh`, confirm
-  `build/Rev.app/Contents/Resources/MenuBarIconTemplate.svg` exists, then launch that app and
-  verify the same icon loads and tints correctly.
+  `build/Rev.app/Contents/Resources/MenuBarIconTemplate.svg` and
+  `build/Rev.app/Contents/Resources/MenuBarIconActiveTemplate.svg` exist, then launch that app and
+  verify both icons load and tint correctly.
 - [ ] The app icon and DMG artwork still use their existing art; the menu bar glyph is not reused
   for either one.
+
+### Keep Awake
+- [ ] Menu bar → **Keep Awake**: start **Indefinitely** and confirm `pmset -g assertions` shows
+  Rev holding `PreventUserIdleDisplaySleep` and the menu bar icon switches to the filled badge
+  variant. Confirm the menu shows `Awake · Indefinitely`.
+- [ ] Toggle **Allow display to sleep** on while active: confirm `pmset -g assertions` switches to
+  `PreventUserIdleSystemSleep` with no leaked previous assertion. Toggle it back off and verify it
+  returns to `PreventUserIdleDisplaySleep`.
+- [ ] Start timed presets (15 min, 30 min, 1 hour, 2 hours, 5 hours) and **Until…**; verify the
+  menu shows remaining time (e.g. `Awake · 15 min left`) and releases the assertion automatically
+  on expiry or **Off**.
+- [ ] Quit Rev while Keep Awake is active (and test `kill -9` crash): confirm `pmset -g assertions`
+  no longer lists a Rev assertion and relaunching starts Off when "Restart last session at launch"
+  is off.
+- [ ] Enable Settings → **Restart last session at launch**, start a session, quit and relaunch Rev:
+  confirm the session restarts (expired "Until…" targets are skipped).
+- [ ] Enable Settings → **End session when battery drops below threshold** on a MacBook, unplug
+  power below the chosen threshold, and confirm the session ends and releases its assertion.
+- [ ] Open Tools (**⌥Space**), choose **Keep Awake**, verify keyboard selection and Backspace on
+  empty search returning to Tools. Enable Settings → **Global shortcut to toggle indefinitely**,
+  record a shortcut, and confirm toggling works globally.
 
 ### Upgrade migration
 - [ ] Start with the old `Macmoji.app` data and defaults, including completed onboarding, a

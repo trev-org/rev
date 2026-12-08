@@ -35,6 +35,7 @@ final class ToolsController: ObservableObject {
         let panel = SearchableListPanel(size: NSSize(width: 430, height: 300))
         panel.setRootView(ToolLauncherView(
             model: self.toolModel,
+            keepAwake: KeepAwakeController.shared,
             onOpen: { [weak self] in self?.openSelectedTool() }
         ))
         panel.handleKeyEvent = { [weak self] event in
@@ -87,6 +88,12 @@ final class ToolsController: ObservableObject {
             keywords: ["emoji", "smiley", "reaction"],
             systemImageName: "face.smiling"
         ))
+        registry.register(RevTool(
+            id: "keep-awake",
+            name: "Keep Awake",
+            keywords: ["awake", "caffeinate", "amphetamine", "sleep", "stay", "power", "screen"],
+            systemImageName: "bolt.circle"
+        ))
         toolModel = ToolLauncherModel(registry: registry)
     }
 
@@ -119,7 +126,8 @@ final class ToolsController: ObservableObject {
     func showTools() {
         guard !isShowing,
               !ClipboardHistoryController.shared.isShowing,
-              !SnippetController.shared.isCapturingKeyboard else { return }
+              !SnippetController.shared.isCapturingKeyboard,
+              !KeepAwakeController.shared.isShowingPanel else { return }
         capturePreviousFocus()
         pendingInsertionID = nil
         toolModel.reset()
@@ -192,6 +200,14 @@ final class ToolsController: ObservableObject {
             emojiPanel.toolLaunchContext = toolLaunchContext
             activePanel = .emoji
             emojiPanel.showOnActiveScreen()
+
+        case "keep-awake":
+            toolsPanel.hide()
+            activePanel = .none
+            KeepAwakeController.shared.showPanel(
+                previousApplication: previousApplication,
+                toolLaunchContext: toolLaunchContext
+            )
 
         default:
             break
