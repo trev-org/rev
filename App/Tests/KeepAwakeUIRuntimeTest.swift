@@ -36,23 +36,49 @@ struct KeepAwakeUIRuntimeTest {
             )
         }
 
-        verifyKeepAwakePanel(outDir: outDir, assertLayout: assertLayout)
+        verifyKeepAwakePanel(
+            state: MockKeepAwakeState(
+                isActive: false,
+                statusSummary: nil,
+                shortcutDisplay: nil,
+                activeUntilLabel: nil,
+                isIndefiniteActive: false,
+                isUntilActive: false,
+                activePreset: nil
+            ),
+            label: "inactive(8 rows)",
+            outputFileName: nil,
+            outDir: outDir,
+            assertLayout: assertLayout
+        )
+        verifyKeepAwakePanel(
+            state: MockKeepAwakeState(
+                isActive: true,
+                statusSummary: "Awake · 42 min left",
+                shortcutDisplay: nil,
+                activeUntilLabel: nil,
+                isIndefiniteActive: false,
+                isUntilActive: false,
+                activePreset: .oneHour
+            ),
+            label: "active(9 rows)",
+            outputFileName: "c2-keep-awake-panel.png",
+            outDir: outDir,
+            assertLayout: assertLayout
+        )
         verifyUntilWindow(outDir: outDir, assertLayout: assertLayout)
     }
 
     @MainActor
-    private static func verifyKeepAwakePanel(outDir: String?, assertLayout: Bool) {
-        let activeState = MockKeepAwakeState(
-            isActive: true,
-            statusSummary: "Awake · 42 min left",
-            shortcutDisplay: nil,
-            activeUntilLabel: nil,
-            isIndefiniteActive: false,
-            isUntilActive: false,
-            activePreset: .oneHour
-        )
+    private static func verifyKeepAwakePanel(
+        state: MockKeepAwakeState,
+        label: String,
+        outputFileName: String?,
+        outDir: String?,
+        assertLayout: Bool
+    ) {
         let model = KeepAwakePanelModel()
-        model.reset(from: activeState, allowDisplaySleep: false)
+        model.reset(from: state, allowDisplaySleep: false)
 
         let panelSize = KeepAwakePanelView.panelSize
         let padding: CGFloat = 24
@@ -89,7 +115,8 @@ struct KeepAwakeUIRuntimeTest {
             let documentHeight = documentView.frame.height
             print(
                 String(
-                    format: "KeepAwakePanel active(9 rows): panel=%.0fx%.0f viewport=%.1f document=%.1f",
+                    format: "KeepAwakePanel %@: panel=%.0fx%.0f viewport=%.1f document=%.1f",
+                    label,
                     panelSize.width,
                     panelSize.height,
                     viewportHeight,
@@ -99,16 +126,16 @@ struct KeepAwakeUIRuntimeTest {
             if assertLayout {
                 precondition(
                     documentHeight <= viewportHeight + 1.0,
-                    "KeepAwakePanel list (\(documentHeight)pt) exceeds visible scroll viewport (\(viewportHeight)pt)"
+                    "KeepAwakePanel \(label) list (\(documentHeight)pt) exceeds visible scroll viewport (\(viewportHeight)pt)"
                 )
             }
         } else if assertLayout {
             fatalError("Expected NSScrollView inside KeepAwakePanelView")
         }
 
-        if let outDir {
+        if let outDir, let outputFileName {
             let pngURL = URL(fileURLWithPath: outDir)
-                .appendingPathComponent("c2-keep-awake-panel.png")
+                .appendingPathComponent(outputFileName)
             renderViewToPNG(container, to: pngURL)
         }
 

@@ -71,7 +71,7 @@ jobs:
             App/Sources/KeepAwakeUntilWindow.swift \
             App/Tests/KeepAwakeUIRuntimeTest.swift \
             -o "$RUNNER_TEMP/KeepAwakeUIRuntimeTest"
-          ASSERT_LAYOUT=0 RENDER_OUT_DIR="$RUNNER_TEMP/keep-awake-ui-renders" \
+          ASSERT_LAYOUT=1 RENDER_OUT_DIR="$RUNNER_TEMP/keep-awake-ui-renders" \
             "$RUNNER_TEMP/KeepAwakeUIRuntimeTest"
       - name: Upload Keep Awake UI renders
         uses: actions/upload-artifact@v4

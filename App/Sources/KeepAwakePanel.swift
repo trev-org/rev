@@ -138,7 +138,7 @@ final class KeepAwakePanelModel: ObservableObject {
 }
 
 struct KeepAwakePanelView: View {
-    static let panelSize = CGSize(width: 430, height: 380)
+    static let panelSize = CGSize(width: 430, height: 400)
 
     @ObservedObject var model: KeepAwakePanelModel
     let onChoose: @MainActor () -> Void
@@ -156,7 +156,7 @@ struct KeepAwakePanelView: View {
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 3) {
+                    LazyVStack(spacing: 2) {
                         ForEach(Array(model.options.enumerated()), id: \.element.id) { index, option in
                             let selected = index == model.selection
                             HStack(spacing: 10) {
@@ -177,7 +177,7 @@ struct KeepAwakePanelView: View {
                             }
                             .foregroundStyle(selected ? Color.white : Color.primary)
                             .padding(.horizontal, 10)
-                            .frame(height: 36)
+                            .frame(height: 32)
                             .background(
                                 selected ? Color.accentColor : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 7)
@@ -194,6 +194,8 @@ struct KeepAwakePanelView: View {
                     }
                     .padding(6)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .onChange(of: model.selection) { _, index in
                     guard model.options.indices.contains(index) else { return }
                     proxy.scrollTo(model.options[index].id, anchor: .center)
@@ -205,6 +207,7 @@ struct KeepAwakePanelView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 8)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: Self.panelSize.width, height: Self.panelSize.height)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

@@ -54,13 +54,12 @@ final class KeepAwakeUntilModel: ObservableObject {
 }
 
 struct KeepAwakeUntilView: View {
+    static let contentSize = CGSize(width: 340, height: 152)
+
     @ObservedObject var model: KeepAwakeUntilModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Keep Awake Until")
-                .font(.title3.weight(.semibold))
-
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Wake until:")
                 Spacer()
@@ -90,7 +89,7 @@ struct KeepAwakeUntilView: View {
             }
         }
         .padding(20)
-        .frame(width: 340, height: 190)
+        .frame(width: Self.contentSize.width, height: Self.contentSize.height)
     }
 }
 
@@ -102,7 +101,7 @@ final class KeepAwakeUntilWindowController: NSWindowController {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 190),
+            contentRect: NSRect(origin: .zero, size: KeepAwakeUntilView.contentSize),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
