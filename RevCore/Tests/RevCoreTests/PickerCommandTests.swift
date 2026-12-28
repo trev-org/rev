@@ -52,8 +52,19 @@ import Testing
         )
 
         XCTAssertEqual(search.exactCommand(named: "clipboard")?.id, "clipboard-history")
+        XCTAssertEqual(search.exactCommand(named: "Clipboard")?.id, "clipboard-history")
+        XCTAssertEqual(search.exactCommand(named: "CLIPBOARD")?.id, "clipboard-history")
         XCTAssertEqual(search.exactCommand(named: "clipboard_history")?.id, "clipboard-history")
+        XCTAssertEqual(search.exactCommand(named: "Clipboard_History")?.id, "clipboard-history")
         XCTAssertEqual(search.exactCommand(named: "paste"), nil)
+    }
+
+    @Test func uppercaseAndMixedCaseQueriesMatchCommands() {
+        for query in ["CL", "Clip", "CLIPBOARD", "HiSt", "PaStE"] {
+            let matches = PickerSearch.commandMatches(query, commands: [clipboard])
+            XCTAssertEqual(matches.map(\.command.id), ["clipboard-history"], query)
+            XCTAssertTrue(matches.first?.isPriority == true, query)
+        }
     }
 
     @Test func equallyRelevantCommandsPreserveConfiguredToolOrder() {

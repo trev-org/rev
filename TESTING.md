@@ -218,10 +218,10 @@ Reset first: `defaults delete com.trevorgerald.rev` and
 - [ ] Is Input Monitoring also requested? Record whether macOS asks for it (plan item marked UNVERIFIED).
 
 ### Trigger rules (in TextEdit)
-- [ ] `:thu` opens the picker after `th`; `:t` alone does not.
+- [ ] `:thu`, `:Thu`, `:THU`, and `:tHu` open the picker after 2 chars; `:t` and `:T` alone do not.
 - [ ] `time: 10:30`, `10:30`, `https://example.com`, `a:bc`, `key:value`, `::smile`, `:100` never open it.
 - [ ] `(:smile` and `[:smile` open it.
-- [ ] Space, `/`, uppercase letters, or punctuation close it; text is left as typed.
+- [ ] Space, `/`, or punctuation close it; text is left as typed.
 - [ ] Backspace shrinks the query; deleting back to 1 char hides it; deleting the `:` stops tracking.
 - [ ] Insert several emoji consecutively, both adjacent (`😄:fire`) and separated by spaces.
   Every new `:` opens the picker without first pressing Backspace.
@@ -241,7 +241,7 @@ Reset first: `defaults delete com.trevorgerald.rev` and
 
 ### Insertion
 - [ ] `:thu` → Enter → `👍` with no leftover `:thu` and nothing else removed.
-- [ ] `:fire:` auto-replaces with 🔥.
+- [ ] `:fire:`, `:Fire:`, and `:FIRE:` auto-replace with 🔥.
 - [ ] Skin tone setting = Medium: `:+1` inserts 👍🏽; `:fire` stays 🔥.
 - [ ] ZWJ sequences (`:man-woman-girl-boy`, `:rainbow-flag`) arrive intact.
 - [ ] Paste mode (Terminal, iTerm2 by default): emoji is pasted and the previous clipboard (text and an image) is restored afterwards.

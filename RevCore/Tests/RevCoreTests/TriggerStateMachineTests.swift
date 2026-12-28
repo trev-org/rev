@@ -141,11 +141,145 @@ import Testing
         )
     }
 
-    @Test func testUppercaseCancels() {
-        XCTAssertFalse(everShows(":Smile"))
-        let (sm, actions) = run(":smI")
+    @Test func testUppercaseRightAfterColonOpensPicker() {
+        let (oneChar, _) = run(":F")
+        XCTAssertEqual(oneChar.state, .querying("F"))
+        XCTAssertFalse(oneChar.isPickerVisible)
+
+        let (titleCase, titleActions) = run(":Fire")
+        XCTAssertEqual(titleCase.state, .querying("Fire"))
+        XCTAssertEqual(
+            titleActions,
+            [.none, .none, .show(query: "Fi"), .show(query: "Fir"), .show(query: "Fire")]
+        )
+        XCTAssertTrue(titleCase.isPickerVisible)
+        XCTAssertEqual(titleCase.deleteCountForCommit, 5)
+
+        let (allCaps, allCapsActions) = run(":FIRE")
+        XCTAssertEqual(allCaps.state, .querying("FIRE"))
+        XCTAssertEqual(
+            allCapsActions,
+            [.none, .none, .show(query: "FI"), .show(query: "FIR"), .show(query: "FIRE")]
+        )
+        XCTAssertTrue(allCaps.isPickerVisible)
+        XCTAssertEqual(allCaps.deleteCountForCommit, 5)
+
+        XCTAssertTrue(everShows("(:Fire"))
+        XCTAssertTrue(everShows("[:FIRE"))
+        XCTAssertTrue(everShows(" :E100"))
+    }
+
+    @Test func testMixedCaseMidQueryUpdatesPicker() {
+        let (sm, actions) = run(":tHuMb")
+        XCTAssertEqual(sm.state, .querying("tHuMb"))
+        XCTAssertEqual(
+            actions,
+            [
+                .none,
+                .none,
+                .show(query: "tH"),
+                .show(query: "tHu"),
+                .show(query: "tHuM"),
+                .show(query: "tHuMb"),
+            ]
+        )
+        XCTAssertTrue(sm.isPickerVisible)
+        XCTAssertEqual(sm.deleteCountForCommit, 6)
+    }
+
+    @Test func testBackspaceWithMixedCaseQuery() {
+        var (sm, _) = run(":Fire")
+        XCTAssertEqual(sm.handle(.backspace), .show(query: "Fir"))
+        XCTAssertEqual(sm.handle(.backspace), .show(query: "Fi"))
+        XCTAssertEqual(sm.handle(.backspace), .hide)
+        XCTAssertEqual(sm.state, .querying("F"))
+        XCTAssertEqual(sm.handle(.backspace), .none)
+        XCTAssertEqual(sm.state, .armed)
+        XCTAssertEqual(sm.handle(.backspace), .none)
+        XCTAssertEqual(sm.state, .idle)
+    }
+
+    @Test func testAutoReplaceIsCaseInsensitive() {
+        for input in [":Fire:", ":FIRE:", ":fIrE:"] {
+            let (sm, actions) = run(input, exact: ["fire"])
+            XCTAssertEqual(actions.last, .autoReplace(name: "fire", deleteCount: 6), input)
+            XCTAssertEqual(sm.state, .idle, input)
+        }
+
+        let (single, singleActions) = run(":X:", exact: ["x"])
+        XCTAssertEqual(singleActions.last, .autoReplace(name: "x", deleteCount: 3))
+        XCTAssertEqual(single.state, .idle)
+
+        let (unmatched, unmatchedActions) = run(":ZZQQ:", exact: ["fire"])
+        XCTAssertEqual(unmatchedActions.last, .hide)
+        XCTAssertEqual(unmatched.state, .idle)
+    }
+
+    @Test func testRepeatedMixedCaseClosingColonAutoReplace() {
+        var sm = TriggerStateMachine(isExactName: { ["smile", "fire"].contains($0) })
+        XCTAssertEqual(
+            type(":Smile:", into: &sm).last,
+            .autoReplace(name: "smile", deleteCount: 7)
+        )
+        sm.didCommit()
+        XCTAssertEqual(
+            type(":FIRE:", into: &sm).last,
+            .autoReplace(name: "fire", deleteCount: 6)
+        )
+    }
+
+    @Test func testUppercaseBoundariesAndFalsePositives() {
+        XCTAssertFalse(everShows("A:BC"))
+        XCTAssertFalse(everShows("Key:Value"))
+        XCTAssertFalse(everShows("TODO:Fix"))
+        XCTAssertFalse(everShows("https://Example.com/A:BC"))
+        XCTAssertFalse(everShows("::Fire"))
+        XCTAssertFalse(everShows(":/Users"))
+    }
+
+    @Test func testNonASCIIUppercaseStillCancels() {
+        XCTAssertFalse(ShortcodeRules.isShortcodeChar("É"))
+        XCTAssertFalse(ShortcodeRules.isShortcodeChar("@"))
+        XCTAssertFalse(ShortcodeRules.isShortcodeChar("["))
+        XCTAssertTrue(ShortcodeRules.isShortcodeChar("A"))
+        XCTAssertTrue(ShortcodeRules.isShortcodeChar("Z"))
+
+        XCTAssertFalse(everShows(":Éclair"))
+        let (sm, actions) = run(":smÉ")
         XCTAssertEqual(sm.state, .idle)
         XCTAssertEqual(actions.last, .hide)
+    }
+
+    @Test func testCaseInsensitiveIntegrationWithBundledStoreAndCommands() throws {
+        let store = try EmojiStore.bundled()
+        let clipboard = PickerCommand(
+            id: "clipboard-history",
+            name: "Clipboard History",
+            aliases: ["clipboard"],
+            keywords: ["clipboard", "history", "paste"],
+            systemImageName: "clipboard"
+        )
+        let pickerSearch = PickerSearch(
+            emojiSearch: EmojiSearch(store: store),
+            commands: [clipboard]
+        )
+        var sm = TriggerStateMachine(isExactName: {
+            store.emoji(named: $0) != nil || pickerSearch.exactCommand(named: $0) != nil
+        })
+
+        let fireActions = type(":Fire:", into: &sm)
+        XCTAssertEqual(fireActions.last, .autoReplace(name: "fire", deleteCount: 6))
+        XCTAssertEqual(store.emoji(named: "fire")?.emoji, "🔥")
+        sm.didCommit()
+
+        let singleActions = type(":X:", into: &sm)
+        XCTAssertEqual(singleActions.last, .autoReplace(name: "x", deleteCount: 3))
+        XCTAssertEqual(store.emoji(named: "x")?.emoji, "❌")
+        sm.didCommit()
+
+        let commandActions = type(":Clipboard:", into: &sm)
+        XCTAssertEqual(commandActions.last, .autoReplace(name: "clipboard", deleteCount: 11))
+        XCTAssertEqual(pickerSearch.exactCommand(named: "clipboard")?.id, "clipboard-history")
     }
 
     @Test func testDoubleColonDoesNotArm() {

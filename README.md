@@ -304,7 +304,7 @@ Pinned to `emojibase-data` 18.0.0 in `scripts/package.json`.
   and mouse activity without swallowing those events. It never swallows `:` or letters; while the
   picker is open it swallows ↑ ↓ Enter Tab Esc. The tap re-enables itself when macOS disables it.
 - Trigger rules: `:` counts only at the start of text or after whitespace, `(` or `[`; the picker
-  opens after 2+ chars of `[a-z0-9_+-]`; space, `/` or a digit right after `:` cancel.
+  opens after 2+ chars of `[A-Za-z0-9_+-]`; space, `/` or a digit right after `:` cancel.
 - The inline picker combines emoji with reusable command rows. Prefix/exact command matches lead
   emoji and weaker command matches follow them; command rows never participate in emoji frecency.
   Clipboard History and Snippets use the same command mechanism.

@@ -27,8 +27,15 @@ import Testing
         XCTAssertEqual(store.emoji(named: "+1")?.emoji, "👍")
         XCTAssertEqual(store.emoji(named: "thumbsup")?.emoji, "👍")
         XCTAssertEqual(store.emoji(named: "fire")?.emoji, "🔥")
+        XCTAssertEqual(store.emoji(named: "Fire")?.emoji, "🔥")
+        XCTAssertEqual(store.emoji(named: "FIRE")?.emoji, "🔥")
+        XCTAssertEqual(store.emoji(named: "ThumbsUp")?.emoji, "👍")
         XCTAssertEqual(store.emoji(named: "joy")?.emoji, "😂")
         XCTAssertEqual(store.emoji(named: "tada")?.emoji, "🎉")
+
+        let custom = EmojiStore(emoji: [Emoji(emoji: "🔥", names: ["Fire"])])
+        XCTAssertEqual(custom.emoji(named: "fire")?.emoji, "🔥")
+        XCTAssertEqual(custom.emoji(named: "FIRE")?.emoji, "🔥")
     }
 
     @Test func testSkinTone() {
@@ -141,6 +148,9 @@ import Testing
         XCTAssertEqual(s.search("+1").first?.emoji.emoji, "👍")
         XCTAssertTrue(s.search("thu").contains { $0.emoji.emoji == "👍" })
         XCTAssertEqual(s.search("FIRE").first?.emoji.emoji, "🔥")
+        XCTAssertEqual(s.search("Fire"), s.search("fire"))
+        XCTAssertEqual(s.search("tHuMb"), s.search("thumb"))
+        XCTAssertEqual(s.search("Fire").first?.displayName, "fire")
         XCTAssertTrue(s.search("").isEmpty)
         XCTAssertGreaterThan(s.search("a").count, 8)
         XCTAssertTrue(s.search("cry").prefix(5).contains { $0.emoji.emoji == "😭" })
