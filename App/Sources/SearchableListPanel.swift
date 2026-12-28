@@ -15,11 +15,12 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 enum TargetApplicationActivation {
     @discardableResult
     static func ensureFrontmost(_ application: NSRunningApplication) -> Bool {
+        let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let decision = TargetApplicationActivationPolicy.decide(
             targetPID: application.processIdentifier,
             isTargetTerminated: application.isTerminated,
-            frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            isCurrentAppActive: NSApp.isActive
+            frontmostPID: frontmostPID,
+            isCurrentAppActive: frontmostPID == ProcessInfo.processInfo.processIdentifier
         )
         switch decision {
         case .abort:
@@ -44,6 +45,10 @@ enum TargetApplicationActivation {
 /// does not require stealing and relinquishing application activation.
 final class SearchableListPanel: NSPanel {
     static let panelSize = NSSize(width: 820, height: 500)
+    /// Invoked when Copy/Cut inside a non-activating panel updates the general pasteboard,
+    /// so ClipboardMonitor attributes the change to Rev rather than the still-frontmost app.
+    static var onPasteboardWrite: (@MainActor (Int) -> Void)?
+
     let preferredSize: NSSize
     var handleKeyEvent: ((NSEvent) -> Bool)?
     var onHide: (() -> Void)?
@@ -278,18 +283,18 @@ final class SearchableListPanel: NSPanel {
     }
 
     private func handleStandardEditKeyEquivalent(_ event: NSEvent) -> Bool {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
         guard let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
         if flags == .command {
             switch key {
             case "a":
                 return performResponderAction(#selector(NSResponder.selectAll(_:)))
             case "c":
-                return performResponderAction(#selector(NSText.copy(_:)))
+                return performPasteboardEditAction(#selector(NSText.copy(_:)))
             case "v":
                 return performResponderAction(#selector(NSText.paste(_:)))
             case "x":
-                return performResponderAction(#selector(NSText.cut(_:)))
+                return performPasteboardEditAction(#selector(NSText.cut(_:)))
             case "z":
                 let manager = (firstResponder as? NSTextView)?.undoManager ?? undoManager
                 guard manager?.canUndo == true else { return false }
@@ -306,6 +311,16 @@ final class SearchableListPanel: NSPanel {
             return true
         }
         return false
+    }
+
+    private func performPasteboardEditAction(_ action: Selector) -> Bool {
+        let before = NSPasteboard.general.changeCount
+        let handled = performResponderAction(action)
+        let after = NSPasteboard.general.changeCount
+        if handled && after != before {
+            Self.onPasteboardWrite?(after)
+        }
+        return handled
     }
 
     private func performResponderAction(_ action: Selector) -> Bool {

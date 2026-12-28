@@ -73,6 +73,9 @@ final class ClipboardHistoryController: ObservableObject {
         monitor.onCapture = { [weak self] captured, source in
             self?.record(captured, source: source)
         }
+        SearchableListPanel.onPasteboardWrite = { [weak self] changeCount in
+            self?.attributePasteboardChangeToRev(changeCount)
+        }
         monitor.start()
         synchronizeSettings()
 
@@ -110,6 +113,19 @@ final class ClipboardHistoryController: ObservableObject {
 
     func ignorePasteboardChange(_ changeCount: Int) {
         monitor.ignore(changeCount: changeCount)
+    }
+
+    func attributePasteboardChangeToRev(_ changeCount: Int) {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? ProcessInfo.processInfo.processName
+        monitor.attribute(
+            changeCount: changeCount,
+            to: ClipboardSource(
+                bundleIdentifier: Bundle.main.bundleIdentifier,
+                name: name
+            )
+        )
     }
 
     func confirmClearHistory() {

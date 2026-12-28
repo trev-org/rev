@@ -78,25 +78,40 @@ struct SearchableListPanelRuntimeTest {
         }
 
         // 1. Show panel while NSApp is NOT active (mirrors inline :snip / :clip flow).
+        let currentPID = ProcessInfo.processInfo.processIdentifier
+        let frontmostBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier
         precondition(!app.isActive, "Expected test app to start inactive")
+        precondition(
+            frontmostBefore != currentPID,
+            "Expected another application (not test process) to start frontmost"
+        )
         panel.showOnActiveScreen()
         pump(0.15)
 
+        let frontmostAfter = NSWorkspace.shared.frontmostApplication?.processIdentifier
         print(
             "After showOnActiveScreen: isVisible=\(panel.isVisible) "
                 + "isPresented=\(panel.isPresented) isKeyWindow=\(panel.isKeyWindow) "
-                + "appIsActive=\(app.isActive)"
+                + "appIsActive=\(app.isActive) frontmostBefore=\(String(describing: frontmostBefore)) "
+                + "frontmostAfter=\(String(describing: frontmostAfter)) currentPID=\(currentPID)"
         )
+        fflush(stdout)
         precondition(panel.isVisible, "Panel should be visible after showOnActiveScreen()")
         precondition(panel.isPresented, "Panel should be marked presented")
         precondition(
             panel.isKeyWindow,
-            "Non-activating panel must become key even while NSApp is inactive"
+            "Non-activating panel must become key even while NSApp started inactive"
         )
         precondition(
-            !app.isActive,
-            "Showing SearchableListPanel must not steal application activation from the previous app"
+            frontmostAfter != currentPID,
+            "Showing SearchableListPanel must not make Rev the frontmost system application"
         )
+        if let frontmostBefore {
+            precondition(
+                frontmostAfter == frontmostBefore,
+                "Previous frontmost application (\(frontmostBefore)) should remain frontmost, got \(String(describing: frontmostAfter))"
+            )
+        }
 
         guard let contentView = panel.contentView,
               let textField = findEditableTextField(in: contentView) else {
@@ -105,9 +120,10 @@ struct SearchableListPanelRuntimeTest {
         let fieldIsFocused = panel.firstResponder === textField
             || ((panel.firstResponder as? NSTextView)?.delegate as AnyObject?) === textField
         print("Search field focused=\(fieldIsFocused) firstResponder=\(String(describing: panel.firstResponder))")
+        fflush(stdout)
         precondition(fieldIsFocused, "Search field should be first responder immediately after show")
 
-        // 2. Verify Up/Down arrow navigation works immediately while inactive.
+        // 2. Verify Up/Down arrow navigation works immediately while non-frontmost.
         panel.sendEvent(makeKeyDown(
             panel: panel,
             keyCode: UInt16(kVK_DownArrow),
@@ -121,7 +137,7 @@ struct SearchableListPanelRuntimeTest {
         ))
         precondition(model.selection == 0, "Up arrow should move selection back to 0, got \(model.selection)")
 
-        // 3. Verify typing and Command-A edit shortcuts work while inactive.
+        // 3. Verify typing, Command-A (including with Caps Lock on), and Command-C attribution.
         panel.sendEvent(makeKeyDown(
             panel: panel,
             keyCode: UInt16(kVK_ANSI_A),
@@ -134,9 +150,9 @@ struct SearchableListPanelRuntimeTest {
             panel: panel,
             keyCode: UInt16(kVK_ANSI_A),
             characters: "a",
-            modifiers: [.command]
+            modifiers: [.command, .capsLock]
         ))
-        precondition(cmdAHandled, "Cmd+A should be handled by SearchableListPanel while inactive")
+        precondition(cmdAHandled, "Cmd+A should be handled even when Caps Lock is active")
         if let editor = panel.firstResponder as? NSTextView {
             let range = (editor as NSText).selectedRange
             precondition(
@@ -146,6 +162,23 @@ struct SearchableListPanelRuntimeTest {
         } else {
             fatalError("Expected field editor NSTextView as first responder after typing")
         }
+
+        var attributedChangeCount: Int?
+        SearchableListPanel.onPasteboardWrite = { changeCount in
+            attributedChangeCount = changeCount
+        }
+        let cmdCHandled = panel.performKeyEquivalent(with: makeKeyDown(
+            panel: panel,
+            keyCode: UInt16(kVK_ANSI_C),
+            characters: "c",
+            modifiers: [.command]
+        ))
+        SearchableListPanel.onPasteboardWrite = nil
+        precondition(cmdCHandled, "Cmd+C should be handled by SearchableListPanel")
+        precondition(
+            attributedChangeCount == NSPasteboard.general.changeCount,
+            "Cmd+C should report the new pasteboard changeCount for Rev source attribution"
+        )
 
         // 4. Verify Backspace deletes query first, and returns to launcher only when empty.
         var returnedToLauncher = false
