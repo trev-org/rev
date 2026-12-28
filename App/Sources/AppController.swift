@@ -205,9 +205,11 @@ final class AppController: ObservableObject {
     /// Returns true to swallow the event.
     private func handle(type: CGEventType, event: CGEvent) -> Bool {
         trackToolsShortcut(type: type, event: event)
-        pendingSnippetExpansionID = nil
-        pendingPickerCommandID = nil
-        if type == .flagsChanged { return false }
+        if PanelFocusPolicy.shouldCancelPendingInlineAction(for: Self.inlineTapEventKind(for: type)) {
+            pendingSnippetExpansionID = nil
+            pendingPickerCommandID = nil
+        }
+        if type == .flagsChanged || type == .scrollWheel { return false }
 
         if ClipboardHistoryController.shared.isShowing
             || ToolsController.shared.isShowing
@@ -397,6 +399,21 @@ final class AppController: ObservableObject {
         }
     }
 
+    private static func inlineTapEventKind(for type: CGEventType) -> PanelFocusPolicy.InlineTapEventKind {
+        switch type {
+        case .keyDown:
+            return .keyDown
+        case .flagsChanged:
+            return .flagsChanged
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            return .mouseDown
+        case .scrollWheel:
+            return .scrollWheel
+        default:
+            return .other
+        }
+    }
+
     private func apply(_ action: TriggerStateMachine.Action) {
         switch action {
         case .none:
@@ -513,7 +530,7 @@ final class AppController: ObservableObject {
                   self.context.frontmostPID == targetPID,
                   self.context.focusedElementSecurity() == false else { return }
             inserter.deleteCharacters(deleteCount)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postDeleteFocusDelay) { [weak self] in
                 guard let self,
                       self.pendingPickerCommandID == operationID,
                       self.context.frontmostPID == targetPID else { return }

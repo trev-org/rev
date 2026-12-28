@@ -189,12 +189,12 @@ final class ClipboardHistoryController: ObservableObject {
         pendingPasteID = operationID
         let expectedChangeCount = NSPasteboard.general.changeCount
         panel.hide()
-        guard application.activate() else {
+        guard TargetApplicationActivation.ensureFrontmost(application) else {
             pendingPasteID = nil
             NSSound.beep()
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postHideRestoreDelay) { [weak self] in
             self?.pasteWhenFrontmost(
                 application,
                 expectedChangeCount: expectedChangeCount,
@@ -215,7 +215,7 @@ final class ClipboardHistoryController: ObservableObject {
         let application = previousApplication
         panel.hide()
         if let application, !application.isTerminated {
-            application.activate()
+            TargetApplicationActivation.ensureFrontmost(application)
         }
     }
 

@@ -45,12 +45,18 @@ struct MenuContent: View {
         Divider()
         Toggle("Emoji Autocomplete", isOn: $settings.enabled)
         if let shortcut = tools.shortcutDisplay {
-            Button("Tools…  \(shortcut)") { tools.showTools() }
+            Button("Tools…  \(shortcut)") {
+                DispatchQueue.main.async { tools.showTools() }
+            }
         } else {
-            Button("Tools…") { tools.showTools() }
+            Button("Tools…") {
+                DispatchQueue.main.async { tools.showTools() }
+            }
         }
-        Button("Clipboard History…") { clipboardHistory.showHistory() }
-            .disabled(!settings.clipboardHistoryEnabled)
+        Button("Clipboard History…") {
+            DispatchQueue.main.async { clipboardHistory.showHistory() }
+        }
+        .disabled(!settings.clipboardHistoryEnabled)
         Button(settings.clipboardHistoryPaused ? "Resume Clipboard History" : "Pause Clipboard History") {
             clipboardHistory.togglePaused()
         }
@@ -58,8 +64,12 @@ struct MenuContent: View {
         Button("Clear Clipboard History…") { clipboardHistory.confirmClearHistory() }
             .disabled(!settings.clipboardHistoryEnabled)
         Divider()
-        Button("Snippets…") { snippets.showSnippets() }
-        Button("Create Snippet…") { snippets.createSnippet() }
+        Button("Snippets…") {
+            DispatchQueue.main.async { snippets.showSnippets() }
+        }
+        Button("Create Snippet…") {
+            DispatchQueue.main.async { snippets.createSnippet() }
+        }
         Button("Import Snippets…") { snippets.importSnippets() }
         Button("Export Snippets…") { snippets.exportSnippets() }
         Divider()

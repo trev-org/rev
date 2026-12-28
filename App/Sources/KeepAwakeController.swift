@@ -438,7 +438,7 @@ final class KeepAwakeController: ObservableObject, KeepAwakePanelStateProviding 
         let application = previousApplication
         panel.hide()
         if let application, !application.isTerminated {
-            application.activate()
+            TargetApplicationActivation.ensureFrontmost(application)
         }
     }
 }
