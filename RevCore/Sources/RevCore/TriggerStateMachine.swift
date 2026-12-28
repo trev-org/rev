@@ -31,7 +31,7 @@ public struct TriggerStateMachine: Sendable {
     public private(set) var state: State = .idle
     /// Last character typed while idle (nil = start of text / unknown context).
     public private(set) var previous: Character?
-    /// Returns true if `name` is an exact shortcode (used for `:name:` auto-replace).
+    /// Returns true if `name` (lowercased) is an exact shortcode (used for `:name:` auto-replace).
     public var isExactName: @Sendable (String) -> Bool
 
     public init(isExactName: @escaping @Sendable (String) -> Bool = { _ in false }) {
@@ -100,8 +100,11 @@ public struct TriggerStateMachine: Sendable {
                 }
                 state = .idle
                 previous = c
-                if c == ":" && isExactName(q) {
-                    return .autoReplace(name: q, deleteCount: q.count + 2)
+                if c == ":" {
+                    let normalized = q.lowercased()
+                    if isExactName(normalized) {
+                        return .autoReplace(name: normalized, deleteCount: q.count + 2)
+                    }
                 }
                 return wasVisible ? .hide : .none
             }

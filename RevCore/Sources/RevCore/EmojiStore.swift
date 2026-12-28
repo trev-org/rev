@@ -10,7 +10,12 @@ public struct EmojiStore: Sendable {
         self.emoji = emoji
         self.source = source
         var map: [String: Emoji] = [:]
-        for e in emoji { for n in e.names where map[n] == nil { map[n] = e } }
+        for e in emoji {
+            for n in e.names {
+                let key = n.lowercased()
+                if map[key] == nil { map[key] = e }
+            }
+        }
         self.byName = map
     }
 

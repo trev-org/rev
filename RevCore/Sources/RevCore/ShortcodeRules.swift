@@ -1,9 +1,10 @@
 /// Character rules for the ':' trigger (plan decision 5).
 public enum ShortcodeRules {
-    /// Characters allowed inside a shortcode query: [a-z0-9_+-].
+    /// Characters allowed inside a shortcode query: [A-Za-z0-9_+-].
     public static func isShortcodeChar(_ c: Character) -> Bool {
         guard c.isASCII, let a = c.asciiValue else { return false }
-        return (a >= 97 && a <= 122) || (a >= 48 && a <= 57) || c == "_" || c == "+" || c == "-"
+        return (a >= 65 && a <= 90) || (a >= 97 && a <= 122) || (a >= 48 && a <= 57)
+            || c == "_" || c == "+" || c == "-"
     }
 
     /// ':' only arms after start-of-text, whitespace, '(' or '['.
