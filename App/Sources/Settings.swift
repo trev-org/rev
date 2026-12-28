@@ -9,12 +9,7 @@ final class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
     /// Apps with their own ':' picker. Disabled by default (plan decision 7).
-    static let defaultBlocklist = [
-        "com.tinyspeck.slackmacgap",   // Slack
-        "com.hnc.Discord",             // Discord
-        "com.hnc.DiscordPTB",
-        "com.hnc.DiscordCanary",
-    ]
+    static let defaultBlocklist = AppBlocklist.defaultBundleIdentifiers
     /// Apps where unicode-string typing is unreliable; use clipboard paste instead.
     static let defaultPasteModeApps = [
         "com.apple.Terminal",
@@ -111,6 +106,7 @@ final class AppSettings: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         Self.migrateToolsShortcutPreferences(in: defaults)
+        AppBlocklistMigration.migrate(in: defaults)
         let shortcutDefaults = ToolsShortcutPreferencesMigration.currentDefault
         defaults.register(defaults: [
             "enabled": true,
@@ -238,8 +234,7 @@ final class AppSettings: ObservableObject {
     }
 
     func isBlocked(_ bundleID: String?) -> Bool {
-        guard let bundleID else { return false }
-        return blocklist.contains(bundleID)
+        AppBlocklist.isBlocked(bundleID, blocklist: blocklist)
     }
 
     func usesPasteMode(_ bundleID: String?) -> Bool {

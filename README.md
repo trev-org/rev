@@ -24,8 +24,8 @@ with Xcode or Command Line Tools only, and the core logic is unit-tested in CI. 
 
 - macOS 14+, menu bar only (no Dock icon), not sandboxed, not for the App Store.
 - One permission: **Accessibility**.
-- Off by default in Slack and Discord (they have their own picker); never active in password
-  fields / while secure input is on.
+- Off by default in Slack, Discord, and Microsoft Teams (they have their own picker); never active
+  in password fields / while secure input is on.
 - Emoji data: [emojibase-data](https://github.com/milesj/emojibase) v18 (MIT), Slack (iamcal)
   shortcodes first, GitHub names as aliases, and emojibase tags plus Unicode/CLDR labels for search.
 
@@ -158,10 +158,11 @@ the login item point at that transient path. A stable signature (see Signing) al
 the toggle shows "Waiting for approval", use *Open Login Items Settings…* and allow Rev.
 
 ## Settings
-Menu bar → Settings…: enable/disable, default skin tone, launch at login, the per-app blocklist (bundle IDs;
-Slack and Discord by default) and "paste mode" apps (Terminal and iTerm2 by default), where the
-emoji is inserted by a clipboard paste that saves and restores your clipboard. Usage counts for
-ranking are stored in `~/Library/Application Support/Rev/usage.json` (up to 500 distinct
+Menu bar → Settings…: enable/disable, default skin tone, launch at login, the per-app blocklist
+(bundle IDs; Slack, Discord, and Microsoft Teams by default — existing installs add Microsoft Teams
+once without re-adding it if removed later) and "paste mode" apps (Terminal and iTerm2 by default),
+where the emoji is inserted by a clipboard paste that saves and restores your clipboard. Usage
+counts for ranking are stored in `~/Library/Application Support/Rev/usage.json` (up to 500 distinct
 emoji). Use menu bar → **Clear Emoji History** to reset them.
 
 Snippet settings independently enable keyword expansion, require a word boundary by default, and
