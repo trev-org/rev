@@ -216,7 +216,7 @@ private struct FinishStep: View {
                 Text("Open Tools from the lightning-bolt menu to use Clipboard History, Snippets, and Emoji Picker.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Text("rev lives in the menu bar (the lightning bolt). It's off in Slack and Discord by default.")
+            Text("rev lives in the menu bar (the lightning bolt). It's off in Slack, Discord, and Microsoft Teams by default.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

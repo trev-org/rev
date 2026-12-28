@@ -170,7 +170,8 @@ struct BundleIDListEditor: View {
 
     private func add() {
         let id = newItem.trimmingCharacters(in: .whitespaces)
-        guard !id.isEmpty, !items.contains(id) else { return }
+        guard !id.isEmpty,
+              !items.contains(where: { $0.caseInsensitiveCompare(id) == .orderedSame }) else { return }
         items.append(id)
         newItem = ""
     }

@@ -6,7 +6,8 @@
   back-navigation policy, clipboard classification/privacy/search/dedup/pruning, index/blob
   persistence, snippet keyword matching/word boundaries/placeholders/search/import/persistence,
   Keep Awake durations/until-time/expiry/display-sleep swap/battery cutoff/launch restoration/release,
-  legacy data/defaults migration, and bundled emoji JSON integrity. Runs on macOS and Linux with
+  default app blocklist matching and one-time blocklist migration, legacy data/defaults migration,
+  and bundled emoji JSON integrity. Runs on macOS and Linux with
   a Swift 6 toolchain (the targets use Swift 5 language mode).
 - CI (`.github/workflows/ci.yml`, macos-15 runner): `xcodegen generate`, `xcodebuild build`
   (unsigned), `swift test`, and a check that `emoji.json` matches a fresh regeneration.
@@ -248,7 +249,7 @@ Reset first: `defaults delete com.trevorgerald.rev` and
 - [ ] Typing fast immediately after inserting does not reorder characters.
 
 ### Where it must stay off
-- [ ] Slack and Discord: nothing happens (their own `:` picker works normally). Removing Slack from the blocklist enables it there.
+- [ ] Slack, Discord, and Microsoft Teams (`com.microsoft.teams2` and `com.microsoft.teams`): nothing happens (their own `:` picker works normally). Removing an app from the blocklist enables rev there; upgrading an install with a previously saved blocklist adds Microsoft Teams once and does not re-add it if removed later.
 - [ ] Password fields (Safari login, System Settings): never opens, nothing inserted.
 - [ ] Terminal with Secure Keyboard Entry on: never opens.
 - [ ] "Emoji Autocomplete" toggle off in the menu: emoji picker/replacement stays off while
