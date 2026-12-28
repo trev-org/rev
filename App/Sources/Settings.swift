@@ -238,8 +238,10 @@ final class AppSettings: ObservableObject {
     }
 
     func usesPasteMode(_ bundleID: String?) -> Bool {
-        guard let bundleID else { return false }
-        return pasteModeApps.contains(bundleID)
+        guard let bundleID, !bundleID.isEmpty else { return false }
+        return pasteModeApps.contains {
+            $0.caseInsensitiveCompare(bundleID) == .orderedSame
+        }
     }
 
     func excludesSnippetExpansion(_ bundleID: String?) -> Bool {
