@@ -65,9 +65,4 @@ final class PickerPanel: NSPanel {
         CGFloat(min(max(rowCount, 1), maxVisibleRows)) * rowHeight + verticalPadding
     }
 }
-
-/// Lets row clicks register without activating rev first.
-final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
 #endif

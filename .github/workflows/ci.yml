@@ -63,6 +63,8 @@ jobs:
           xcrun swiftc -emit-module -emit-library -module-name RevCore \
             -emit-module-path "$RUNNER_TEMP/RevCore.swiftmodule" \
             RevCore/Sources/RevCore/KeepAwake.swift \
+            RevCore/Sources/RevCore/PanelFocusPolicy.swift \
+            RevCore/Sources/RevCore/ToolBackNavigation.swift \
             -o "$RUNNER_TEMP/libRevCore.dylib"
           xcrun swiftc -swift-version 5 \
             -I "$RUNNER_TEMP" -L "$RUNNER_TEMP" -lRevCore \
@@ -73,6 +75,14 @@ jobs:
             -o "$RUNNER_TEMP/KeepAwakeUIRuntimeTest"
           ASSERT_LAYOUT=1 RENDER_OUT_DIR="$RUNNER_TEMP/keep-awake-ui-renders" \
             "$RUNNER_TEMP/KeepAwakeUIRuntimeTest"
+          xcrun swiftc -swift-version 5 \
+            -I "$RUNNER_TEMP" -L "$RUNNER_TEMP" -lRevCore \
+            -Xlinker -rpath -Xlinker "$RUNNER_TEMP" \
+            App/Sources/ToolLaunchContext.swift \
+            App/Sources/SearchableListPanel.swift \
+            App/Tests/SearchableListPanelRuntimeTest.swift \
+            -o "$RUNNER_TEMP/SearchableListPanelRuntimeTest"
+          "$RUNNER_TEMP/SearchableListPanelRuntimeTest"
       - name: Upload Keep Awake UI renders
         uses: actions/upload-artifact@v4
         with:

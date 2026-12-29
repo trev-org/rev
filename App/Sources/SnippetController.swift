@@ -221,12 +221,12 @@ final class SnippetController: ObservableObject {
         let operationID = UUID()
         pendingInsertionID = operationID
         panel.hide()
-        guard application.activate() else {
+        guard TargetApplicationActivation.ensureFrontmost(application) else {
             pendingInsertionID = nil
             NSSound.beep()
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postHideRestoreDelay) { [weak self] in
             self?.insertWhenFrontmost(
                 application,
                 snippetID: snippet.id,
@@ -295,16 +295,18 @@ final class SnippetController: ObservableObject {
         guard let application, !application.isTerminated else { return }
         let operationID = UUID()
         pendingInsertionID = operationID
-        guard application.activate() else {
+        guard TargetApplicationActivation.ensureFrontmost(application) else {
             pendingInsertionID = nil
             NSSound.beep()
             return
         }
-        restoreFocusWhenFrontmost(
-            application,
-            operationID: operationID,
-            attemptsRemaining: 20
-        )
+        DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postHideRestoreDelay) { [weak self] in
+            self?.restoreFocusWhenFrontmost(
+                application,
+                operationID: operationID,
+                attemptsRemaining: 20
+            )
+        }
     }
 
     private func expansion(for snippet: Snippet) -> SnippetExpansion {

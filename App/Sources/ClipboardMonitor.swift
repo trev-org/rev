@@ -13,6 +13,7 @@ final class ClipboardMonitor {
     private var timer: Timer?
     private var lastChangeCount = 0
     private var ignoredChangeCounts = Set<Int>()
+    private var sourceOverrides: [Int: ClipboardSource] = [:]
     private var sourceApplication: NSRunningApplication?
     private var activationObserver: NSObjectProtocol?
 
@@ -58,6 +59,10 @@ final class ClipboardMonitor {
         ignoredChangeCounts.insert(changeCount)
     }
 
+    func attribute(changeCount: Int, to source: ClipboardSource) {
+        sourceOverrides[changeCount] = source
+    }
+
     func capturePendingChange() {
         poll(sourceApplication: sourceApplication)
     }
@@ -67,16 +72,18 @@ final class ClipboardMonitor {
         guard changeCount != lastChangeCount else { return }
         lastChangeCount = changeCount
         let shouldIgnore = ignoredChangeCounts.contains(changeCount)
+        let overriddenSource = sourceOverrides.removeValue(forKey: changeCount)
         // changeCount is monotonic for a pasteboard session. If several temporary writes occurred
         // between polls, none of their older counts can be observed later.
         ignoredChangeCounts = ignoredChangeCounts.filter { $0 > changeCount }
+        sourceOverrides = sourceOverrides.filter { $0.key > changeCount }
         if shouldIgnore { return }
         guard isCaptureEnabled() else { return }
 
         let items = pasteboard.pasteboardItems ?? []
         let typeIdentifiers = (pasteboard.types ?? []).map(\.rawValue)
             + items.flatMap { $0.types.map(\.rawValue) }
-        let source = ClipboardSource(
+        let source = overriddenSource ?? ClipboardSource(
             bundleIdentifier: application?.bundleIdentifier,
             name: application?.localizedName
         )

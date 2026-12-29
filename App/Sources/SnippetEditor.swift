@@ -105,12 +105,14 @@ final class SnippetEditorWindowController: NSWindowController {
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 440),
             styleMask: [.titled, .closable],
             backing: .buffered,
-            defer: true
+            defer: false
         )
         super.init(window: window)
         window.title = "Snippet"
         window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.moveToActiveSpace)
         window.contentView = NSHostingView(rootView: SnippetEditorView(model: model))
+        shouldCascadeWindows = false
         model.onSave = { [weak self] in try self?.save() }
         model.onCancel = { [weak self] in self?.close() }
     }
@@ -131,10 +133,14 @@ final class SnippetEditorWindowController: NSWindowController {
     }
 
     private func showEditor() {
-        window?.center()
-        NSApp.activate()
+        guard let window else { return }
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
+        window.center()
+        NSApp.activate(ignoringOtherApps: true)
         showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func save() throws {

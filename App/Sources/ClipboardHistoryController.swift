@@ -73,6 +73,9 @@ final class ClipboardHistoryController: ObservableObject {
         monitor.onCapture = { [weak self] captured, source in
             self?.record(captured, source: source)
         }
+        SearchableListPanel.onPasteboardWrite = { [weak self] changeCount in
+            self?.attributePasteboardChangeToRev(changeCount)
+        }
         monitor.start()
         synchronizeSettings()
 
@@ -110,6 +113,19 @@ final class ClipboardHistoryController: ObservableObject {
 
     func ignorePasteboardChange(_ changeCount: Int) {
         monitor.ignore(changeCount: changeCount)
+    }
+
+    func attributePasteboardChangeToRev(_ changeCount: Int) {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? ProcessInfo.processInfo.processName
+        monitor.attribute(
+            changeCount: changeCount,
+            to: ClipboardSource(
+                bundleIdentifier: Bundle.main.bundleIdentifier,
+                name: name
+            )
+        )
     }
 
     func confirmClearHistory() {
@@ -189,12 +205,12 @@ final class ClipboardHistoryController: ObservableObject {
         pendingPasteID = operationID
         let expectedChangeCount = NSPasteboard.general.changeCount
         panel.hide()
-        guard application.activate() else {
+        guard TargetApplicationActivation.ensureFrontmost(application) else {
             pendingPasteID = nil
             NSSound.beep()
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postHideRestoreDelay) { [weak self] in
             self?.pasteWhenFrontmost(
                 application,
                 expectedChangeCount: expectedChangeCount,
@@ -215,7 +231,7 @@ final class ClipboardHistoryController: ObservableObject {
         let application = previousApplication
         panel.hide()
         if let application, !application.isTerminated {
-            application.activate()
+            TargetApplicationActivation.ensureFrontmost(application)
         }
     }
 

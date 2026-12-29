@@ -269,20 +269,22 @@ final class ToolsController: ObservableObject {
         let operationID = UUID()
         pendingInsertionID = operationID
         emojiPanel.hide()
-        guard application.activate() else {
+        guard TargetApplicationActivation.ensureFrontmost(application) else {
             pendingInsertionID = nil
             NSSound.beep()
             return
         }
-        waitForTarget(
-            application,
-            operationID: operationID,
-            attemptsRemaining: 20
-        ) { [weak self] in
-            guard let self else { return }
-            AppController.shared.recordEmojiUsage(result.emoji)
-            let text = result.emoji.rendered(tone: self.settings.skinTone)
-            self.inserter.replace(deleteCount: 0, with: text, strategy: .paste)
+        DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postHideRestoreDelay) { [weak self] in
+            self?.waitForTarget(
+                application,
+                operationID: operationID,
+                attemptsRemaining: 20
+            ) { [weak self] in
+                guard let self else { return }
+                AppController.shared.recordEmojiUsage(result.emoji)
+                let text = result.emoji.rendered(tone: self.settings.skinTone)
+                self.inserter.replace(deleteCount: 0, with: text, strategy: .paste)
+            }
         }
     }
 
@@ -294,8 +296,8 @@ final class ToolsController: ObservableObject {
         case .none: break
         }
         guard let application = previousApplication, !application.isTerminated else { return }
-        application.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        TargetApplicationActivation.ensureFrontmost(application)
+        DispatchQueue.main.asyncAfter(deadline: .now() + PanelFocusPolicy.postHideRestoreDelay) { [weak self] in
             self?.restoreFocusedElement()
         }
     }
